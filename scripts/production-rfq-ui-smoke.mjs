@@ -7,6 +7,13 @@ assert.ok(process.argv.length === 3 && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(ex
 
 const origin = "https://bioaxisv3.vercel.app";
 const widgetOrigin = "https://challenges.cloudflare.com";
+const mobileViewport = { width: 390, height: 844 };
+
+function readOnlyRequestUrl(request, allowWidget = false) {
+  const url = new URL(request.url());
+  return ["GET", "HEAD"].includes(request.method()) && (url.origin === origin || (allowWidget && url.origin === widgetOrigin))
+    ? url : null;
+}
 
 async function checkRelease() {
   const response = await fetch(`${origin}/api/rfq?release-check=${Date.now()}`, {
@@ -16,20 +23,76 @@ async function checkRelease() {
   assert.equal((await response.json()).release, expectedSha, "Production must serve the expected commit");
 }
 
+async function checkSourcingListRecovery(browser) {
+  const context = await browser.newContext({ viewport: mobileViewport, serviceWorkers: "block" });
+  try {
+    await context.route("**/*", (route) => readOnlyRequestUrl(route.request()) ? route.continue() : route.abort());
+    const page = await context.newPage();
+    page.setDefaultTimeout(10_000);
+    const path = `/request-quote?requestType=sample&source=sourcing-list&storedInput=1&listHandoff=${"a".repeat(32)}`;
+    const url = `${origin}${path}`;
+    const notice = page.getByRole("status").filter({ hasText: /sourcing list from this link/ });
+    const form = page.locator("form[data-api-endpoint]");
+    const input = form.locator("#sourcing-product-input");
+    const email = form.locator("#sourcing-email");
+    const include = form.getByRole("checkbox", { name: "Include saved sourcing list", exact: true });
+    const summary = form.locator("[data-sourcing-list-summary]");
+    const listKey = "bioaxis:sourcing-list";
+    const products = [
+      { id: "qa-prior", title: "QA prior item", href: "/products/liquid-handling", addedAt: "2026-01-01T00:00:00Z" },
+      { id: "qa-remaining", title: "QA remaining item", href: "/products/liquid-handling", addedAt: "2026-01-01T00:00:00Z" }
+    ];
+
+    assert.equal((await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20_000 }))?.status(), 200);
+    assert.match(await notice.innerText(), /Enter product details below to continue/);
+    assert.equal(await include.count(), 0, "An unavailable handoff cannot restore a list in a fresh browser context");
+    await page.evaluate(({ key, rows }) => localStorage.setItem(key, JSON.stringify(rows)), { key: listKey, rows: products });
+    assert.equal((await page.reload({ waitUntil: "domcontentloaded", timeout: 20_000 }))?.status(), 200);
+    await include.waitFor();
+    assert.match(await notice.innerText(), /choose to include the current saved list/);
+    assert.equal(await include.isChecked(), false, "A stale link must not attach the current list automatically");
+
+    await input.fill("Browser-only sourcing draft");
+    await email.fill("qa@example.test");
+    await include.check();
+    await notice.waitFor({ state: "hidden" });
+    await summary.getByText("Sourcing list: 2 items included", { exact: true }).waitFor();
+    const other = await context.newPage();
+    assert.equal((await other.goto(`${origin}/products`, { waitUntil: "domcontentloaded", timeout: 20_000 }))?.status(), 200);
+    await other.evaluate(({ key, rows }) => localStorage.setItem(key, JSON.stringify(rows)), {
+      key: listKey, rows: [products[1], { ...products[0], addedAt: "2026-01-02T00:00:00Z" }]
+    });
+
+    const removed = summary.getByRole("status").filter({ hasText: /1 attached item is no longer saved/ });
+    await removed.waitFor();
+    assert.equal(await include.getAttribute("aria-invalid"), "true");
+    assert.equal(await include.getAttribute("aria-describedby"), await removed.getAttribute("id"));
+    await summary.getByRole("button", { name: "Keep remaining item", exact: true }).press("Enter");
+    await removed.waitFor({ state: "hidden" });
+    assert.ok(await include.evaluate((element) => element === document.activeElement), "Confirming the remaining row returns keyboard focus to the attachment control");
+    await summary.getByText("Review included items", { exact: true }).click();
+    assert.deepEqual(await summary.getByRole("listitem").allTextContents(), [products[1].title]);
+    assert.equal(page.url(), url);
+    assert.equal(await input.inputValue(), "Browser-only sourcing draft");
+    assert.equal(await email.inputValue(), "qa@example.test");
+    assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).length, listKey), 2, "Review must not delete either saved item");
+    console.log("PASS /request-quote: unavailable handoff, explicit attachment, and reduced-list review preserve the draft");
+  } finally {
+    await context.close();
+  }
+}
+
 await checkRelease();
 const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined });
 try {
   for (const path of ["/products?q=cell", "/equivalent-finder", "/ready-supply", "/request-quote"]) {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+    const page = await browser.newPage({ viewport: mobileViewport, serviceWorkers: "block" });
     let configRequests = 0;
     let sdkRequests = 0;
     try {
       await page.route("**/*", (route) => {
-        const request = route.request();
-        const url = new URL(request.url());
-        if (!["GET", "HEAD"].includes(request.method()) || (url.origin !== origin && url.origin !== widgetOrigin)) {
-          return route.abort();
-        }
+        const url = readOnlyRequestUrl(route.request(), true);
+        if (!url) return route.abort();
         if (url.origin === origin && url.pathname === "/api/turnstile/config") configRequests += 1;
         if (url.origin === widgetOrigin && url.pathname === "/turnstile/v0/api.js") sdkRequests += 1;
         return route.continue();
@@ -57,6 +120,7 @@ try {
       await page.close();
     }
   }
+  await checkSourcingListRecovery(browser);
 } finally {
   await browser.close();
 }
