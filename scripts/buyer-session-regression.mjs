@@ -1032,6 +1032,37 @@ try {
     assert.deepEqual(submissions[0].sourcingListItems.map((item) => item.id), ["qa-remaining"]);
     assert.deepEqual((await readSavedRows(page)).map((item) => item.id), ["qa-newer"]);
   });
+  await scenario("38-long-search-reference-wraps-and-survives-handoff", null, async (page, submissions) => {
+    const query = `LABSUPPLIER-4726-${"REF0123456789".repeat(10)}`;
+    const products = new URL(`/products?${new URLSearchParams({ q: query })}`, baseUrl);
+    const assertFits = async (label) => {
+      const { width, scrollWidth } = await page.evaluate(() => ({
+        width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth
+      }));
+      assert.ok(scrollWidth <= width + 1, `${label}: content width ${scrollWidth}px exceeds the ${width}px viewport`);
+    };
+
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(products.href, { waitUntil: "networkidle" });
+      const heading = page.getByRole("heading", { name: `Results for “${query}”`, exact: true });
+      await heading.waitFor();
+      assert.equal(await page.locator("#product-search").inputValue(), query);
+      await assertFits("Search results");
+      const handoff = page.getByRole("link", { name: /^Send (this reference|sourcing input)$/, exact: true });
+      const href = new URL(await handoff.getAttribute("href"), baseUrl);
+      assert.equal(href.searchParams.get("query"), query);
+      await handoff.click();
+      await page.waitForURL((url) => url.pathname === "/request-quote");
+      assert.ok((await page.locator("#sourcing-product-input").inputValue()).split("\n").includes(`Search term: ${query}`));
+      await assertFits("RFQ handoff");
+      const context = page.locator("[data-product-context-summary]");
+      await context.getByText("More context", { exact: true }).click();
+      assert.ok((await context.locator("dd").allTextContents()).some((value) => value.includes(query)));
+      await assertFits("Expanded RFQ context");
+    }
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);

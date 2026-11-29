@@ -478,7 +478,7 @@ export function ProductSearch({ initialQuery = "", results, indexedPathCount, re
           <p className="text-xs font-semibold  text-bioaxis-dim">Product search</p>
           <div className="mt-2">{searchForm(true)}</div>
           <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-bioaxis-line pt-3">
-            <h2 className="tool-heading text-bioaxis-text">
+            <h2 className="tool-heading min-w-0 text-bioaxis-text [overflow-wrap:anywhere]">
               Results for &ldquo;{displayedQuery}&rdquo;
             </h2>
             <p className="text-xs font-semibold   text-bioaxis-accent">{searchState}</p>
