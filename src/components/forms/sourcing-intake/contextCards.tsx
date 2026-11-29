@@ -49,14 +49,16 @@ export function RequestContextCard({ productContext }: {
   );
 }
 
-export function SourcingListSummary({ items, included, includedItems, batchSelected, submitting, onIncludeChange, onSelectBatch, onEdit }: {
+export function SourcingListSummary({ items, included, includedItems, batchSelected, removedRows, submitting, onIncludeChange, onSelectBatch, onKeepRemaining, onEdit }: {
   items: SourcingListItem[];
   included: boolean;
   includedItems: SourcingListItem[];
   batchSelected: boolean;
+  removedRows: number;
   submitting: boolean;
   onIncludeChange: (included: boolean) => void;
   onSelectBatch?: () => void;
+  onKeepRemaining: () => void;
   onEdit?: (target: HTMLButtonElement) => void;
 }) {
   const limitId = useId();
@@ -66,7 +68,12 @@ export function SourcingListSummary({ items, included, includedItems, batchSelec
   const remainder = items.length - includedItems.length;
   const overLimit = included && count > maxSourcingListItems;
   const missingAttachment = included && count === 0;
-  const scopeNotice = missingAttachment ? missingSourcingListMessage : batchSelected
+  const attachmentChanged = missingAttachment || removedRows > 0;
+  const showLimit = overLimit && !attachmentChanged;
+  const scopeNotice = missingAttachment ? missingSourcingListMessage
+    : removedRows > 0
+      ? `${removedRows} attached ${removedRows === 1 ? "item is" : "items are"} no longer saved. Confirm the remaining ${count === 1 ? "item" : "items"} before sending.`
+      : batchSelected
     ? remainder > 0 ? `${remainder} ${remainder === 1 ? "item stays" : "items stay"} in your list for a separate request.` : "Only the items in your selected batch are included."
     : included && !overLimit && remainder > 0
       ? `${remainder} saved ${remainder === 1 ? "item is" : "items are"} not included. Clear and reselect the checkbox to include the latest list.`
@@ -80,18 +87,22 @@ export function SourcingListSummary({ items, included, includedItems, batchSelec
       </div>
       <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
         <input ref={includeRef} name={savedListCheckboxName} type="checkbox" checked={included} disabled={submitting}
-          aria-invalid={missingAttachment || undefined} aria-describedby={overLimit || scopeNotice ? limitId : undefined}
+          aria-invalid={attachmentChanged || undefined} aria-describedby={showLimit || scopeNotice ? limitId : undefined}
           onChange={(event) => onIncludeChange(event.target.checked)} className="field-focus size-4 accent-bioaxis-accent" />
         Include saved sourcing list
       </label>
-      {overLimit ? <p id={limitId} role="status" className="mb-2 text-sm text-red-800">
+      {showLimit ? <p id={limitId} role="status" className="mb-2 text-sm text-red-800">
         Up to {maxSourcingListItems} sourcing-list items per request. Your saved list has not changed.
       </p> : null}
-      {overLimit && onSelectBatch ? <button type="button" disabled={submitting} className="action-secondary mb-2"
+      {showLimit && onSelectBatch ? <button type="button" disabled={submitting} className="action-secondary mb-2"
         aria-describedby={limitId} onClick={() => { onSelectBatch(); includeRef.current?.focus(); }}>
         Use first {maxSourcingListItems} items
       </button> : null}
-      {scopeNotice ? <p id={limitId} role="status" className={`mb-2 text-sm ${missingAttachment ? "text-red-800" : "text-bioaxis-muted"}`}>{scopeNotice}</p> : null}
+      {scopeNotice ? <p id={limitId} role="status" className={`mb-2 text-sm ${attachmentChanged ? "text-red-800" : "text-bioaxis-muted"}`}>{scopeNotice}</p> : null}
+      {removedRows > 0 ? <button type="button" disabled={submitting} className="action-secondary mb-2"
+        aria-describedby={limitId} onClick={() => { onKeepRemaining(); includeRef.current?.focus(); }}>
+        Keep remaining {count === 1 ? "item" : "items"}
+      </button> : null}
       {displayItems.length ? <details>
         <summary className="min-h-11 cursor-pointer py-2 text-sm text-bioaxis-muted">{included ? "Review included items" : "Review saved items"}</summary>
         <ul className="grid gap-2 border-t border-bioaxis-line pt-3 text-sm">

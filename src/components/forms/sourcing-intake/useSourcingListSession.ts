@@ -9,6 +9,7 @@ const sourcingListItemsStorageKey = "bioaxis:sourcing-list-items";
 const sourcingListSubmittedEvent = "bioaxis:sourcing-list-submitted";
 
 type StoredSourcingSubmission = { productList: string | null; items: string | null; listHandoffId?: string };
+type ListHandoffState = { status: "none" | "unavailable" } | { status: "restored"; itemCount: number };
 
 function reviewedRowsOnly(items: SourcingListItem[], reviewed: ReadonlyMap<string, string> | null) {
   return reviewed ? items.filter((item) => reviewed.get(item.id) === item.addedAt) : items;
@@ -39,7 +40,7 @@ export function clearStoredSourcingSubmission(snapshot: StoredSourcingSubmission
 export function useSourcingListSession(setState: Dispatch<SetStateAction<IntakeState>>, handoffMode?: SourcingHandoffMode, listHandoffId?: string) {
   const [sourcingListItems, setSourcingListItems] = useState<SourcingListItem[]>([]);
   const [restoredSessionInput, setRestoredSessionInput] = useState(false);
-  const [listHandoffStatus, setListHandoffStatus] = useState<"none" | "restored" | "unavailable">("none");
+  const [listHandoff, setListHandoff] = useState<ListHandoffState>({ status: "none" });
   const { items } = useSourcingList();
   const usingLiveList = useRef(false);
   const reviewedRows = useRef<ReadonlyMap<string, string> | null>(null);
@@ -66,7 +67,8 @@ export function useSourcingListSession(setState: Dispatch<SetStateAction<IntakeS
       listHandoffId: selectedHandoff?.id
     };
 
-    setListHandoffStatus(handoffMode !== "list" ? "none" : selectedHandoff ? "restored" : "unavailable");
+    setListHandoff(selectedHandoff ? { status: "restored", itemCount: selectedHandoff.items.length }
+      : { status: handoffMode === "list" ? "unavailable" : "none" });
     setSourcingListItems(restoredItems);
     if (sessionProductList) {
       setRestoredSessionInput(true);
@@ -84,13 +86,13 @@ export function useSourcingListSession(setState: Dispatch<SetStateAction<IntakeS
   function resetListHandoff() {
     reviewedRows.current = null;
     handoffSnapshot.current = { productList: null, items: null };
-    setListHandoffStatus("none");
+    setListHandoff({ status: "none" });
     setRestoredSessionInput(false);
     setSourcingListItems(items);
   }
 
   return {
     sourcingListItems, setSourcingListItems, restoredSessionInput, setRestoredSessionInput,
-    listHandoffStatus, handoffSnapshot, resetListHandoff
+    listHandoff, handoffSnapshot, resetListHandoff
   };
 }

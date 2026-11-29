@@ -886,7 +886,15 @@ try {
         localStorage.setItem(key, JSON.stringify(rest));
       });
       await summary.getByText("Sourcing list: 29 items included", { exact: true }).waitFor();
-      assert.equal(await summary.getByRole("status").innerText(), "3 items stay in your list for a separate request.");
+      const notice = summary.getByRole("status");
+      assert.match(await notice.innerText(), /1 attached item is no longer saved/);
+      assert.equal(await included.getAttribute("aria-describedby"), await notice.getAttribute("id"));
+      await page.getByRole("button", { name: "Send sourcing request", exact: true }).click();
+      assert.equal(submissions.length, 0, "A reduced batch must not be sent until the buyer confirms it");
+      assert.ok(await included.evaluate((node) => node === document.activeElement));
+      await summary.getByRole("button", { name: "Keep remaining items", exact: true }).press("Enter");
+      assert.equal(await notice.innerText(), "3 items stay in your list for a separate request.");
+      assert.equal(submissions.length, 0, "Confirming remaining rows does not submit the request");
     } finally { await other.close(); }
 
     await page.getByRole("button", { name: "Send sourcing request", exact: true }).click();
@@ -994,6 +1002,35 @@ try {
     assert.equal(submissions[0].productList, "QA replacement sample request");
     await page.getByRole("button", { name: "Start another request", exact: true }).click();
     assert.equal(await notice.count(), 0, "A fresh draft must not carry the earlier missing-list notice");
+  });
+  await scenario("37-restored-handoff-requires-review-when-one-row-is-missing", () => {
+    const first = { id: "qa-removed", title: "QA removed row", href: "/products/liquid-handling", addedAt: "2026-01-01T00:00:00.000Z" };
+    const second = { ...first, id: "qa-remaining", title: "QA remaining row" };
+    const newer = { ...first, id: "qa-newer", title: "QA later saved row" };
+    sessionStorage.setItem("bioaxis:sourcing-list-handoff", JSON.stringify({ id: "5".repeat(32), items: [first, second], followsSavedList: true }));
+    localStorage.setItem("bioaxis:sourcing-list", JSON.stringify([second, newer]));
+  }, async (page, submissions) => {
+    const url = new URL(`/request-quote?requestType=sample&source=sourcing-list&storedInput=1&listHandoff=${"5".repeat(32)}`, baseUrl);
+    await page.goto(url.href, { waitUntil: "networkidle" });
+    const summary = page.locator("[data-sourcing-list-summary]");
+    const notice = summary.getByRole("status").filter({ hasText: /1 attached item is no longer saved/ });
+    await notice.waitFor();
+    assert.equal(await includeSavedList(page).getAttribute("aria-invalid"), "true");
+    assert.equal(await includeSavedList(page).isChecked(), true);
+    const send = page.getByRole("button", { name: "Send sourcing request", exact: true });
+    await page.locator("#sourcing-email").fill("qa@example.test");
+    await send.click();
+    assert.equal(submissions.length, 0);
+    await summary.getByRole("button", { name: "Keep remaining item", exact: true }).click();
+    await notice.waitFor({ state: "hidden" });
+    assert.equal(page.url(), url.href);
+    assert.deepEqual((await readSavedRows(page)).map((item) => item.id), ["qa-remaining", "qa-newer"]);
+    await send.click();
+    await checkConfirmation(page);
+    assert.equal(submissions.length, 1);
+    assert.equal(submissions[0].requestType, "sample");
+    assert.deepEqual(submissions[0].sourcingListItems.map((item) => item.id), ["qa-remaining"]);
+    assert.deepEqual((await readSavedRows(page)).map((item) => item.id), ["qa-newer"]);
   });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");

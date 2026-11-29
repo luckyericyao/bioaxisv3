@@ -6,7 +6,7 @@ import { trackBioAxisEvent } from "@/lib/trackBioAxisEvent";
 import { hasSourcingNeed, maxSourcingListItems, sourcingListLimitError, sourcingNeedError } from "@/lib/sourcingNeed";
 import { rfqInputLimitIssue } from "@/lib/rfqInputLimits";
 import { retainUnsubmittedSourcingItems, type SourcingListItem } from "@/lib/sourcingListStorage";
-import { missingSourcingListMessage, requestInputNames, savedListCheckboxName } from "./constants";
+import { requestInputNames, savedListCheckboxName } from "./constants";
 import { apiRequestType, createInitialIntakeState, hasValidEmail, initialProductContext } from "./intakeState";
 import type { IntakeState, SourcingIntakeFormProps, SubmitState } from "./types";
 import { clearStoredSourcingSubmission, useSourcingListSession } from "./useSourcingListSession";
@@ -14,7 +14,9 @@ import { clearStoredSourcingSubmission, useSourcingListSession } from "./useSour
 const emailErrorMessage = "Please enter an email so BioAxis can follow up.";
 const verificationErrorMessage = "Please complete the verification and try again.";
 type RequestInputName = typeof requestInputNames[keyof typeof requestInputNames];
-type ValidationFailure = { message: string; field?: RequestInputName; listItem?: SourcingListItem; missingAttachment?: boolean };
+type ValidationFailure =
+  | { message: string; field?: RequestInputName; listItem?: SourcingListItem; attachmentChanged?: false }
+  | { attachmentChanged: true; message?: never; field?: never; listItem?: never };
 
 export function useSourcingIntake({
   requestType = "quote",
@@ -70,16 +72,18 @@ export function useSourcingIntake({
       resolvedProductContext.productCategory ||
       resolvedProductContext.productSegment
   );
-  const { sourcingListItems: availableSourcingItems, setSourcingListItems, restoredSessionInput, setRestoredSessionInput, listHandoffStatus, handoffSnapshot, resetListHandoff } = useSourcingListSession(setState, handoffMode, listHandoffId);
+  const { sourcingListItems: availableSourcingItems, setSourcingListItems, restoredSessionInput, setRestoredSessionInput, listHandoff, handoffSnapshot, resetListHandoff } = useSourcingListSession(setState, handoffMode, listHandoffId);
   const [includeListChoice, setIncludeListChoice] = useState<boolean | null>(null);
   const [attachment, setAttachment] = useState<{ rows: ReadonlyMap<string, string>; batched: boolean } | null>(null);
-  const includeSavedList = includeListChoice ?? (listHandoffStatus === "restored");
+  const includeSavedList = includeListChoice ?? (listHandoff.status === "restored");
   const sourcingListItems = !includeSavedList ? [] : attachment
     ? availableSourcingItems.filter((item) => attachment.rows.get(item.id) === item.addedAt)
     : availableSourcingItems;
   const missingAttachment = includeSavedList && sourcingListItems.length === 0;
+  const expectedCount = attachment?.rows.size ?? (listHandoff.status === "restored" ? listHandoff.itemCount : 0);
+  const removedAttachmentRows = includeSavedList && !missingAttachment ? Math.max(0, expectedCount - sourcingListItems.length) : 0;
   const hasSelectedNeed = hasSourcingNeed({ productContext: resolvedProductContext, sourcingListItems });
-  const canSelectBatch = sourcingListItems.length > maxSourcingListItems && sourcingListItems.every(
+  const canSelectBatch = !removedAttachmentRows && sourcingListItems.length > maxSourcingListItems && sourcingListItems.every(
     (item) => liveSavedList.some((saved) => saved.id === item.id && saved.addedAt === item.addedAt)
   );
 
@@ -102,6 +106,14 @@ export function useSourcingIntake({
       batched: true
     });
     setError((current) => current === sourcingListLimitError ? "" : current);
+  }
+
+  function keepRemainingSourcingItems() {
+    if (submittingRef.current || !removedAttachmentRows) return;
+    setAttachment({
+      rows: new Map(sourcingListItems.map((item) => [item.id, item.addedAt])),
+      batched: attachment?.batched ?? false
+    });
   }
 
   const trackIntakeStart = useCallback(() => {
@@ -149,7 +161,7 @@ export function useSourcingIntake({
   }
 
   function validate(request: BioAxisRequestPayload): ValidationFailure | null {
-    if (missingAttachment) return { message: missingSourcingListMessage, missingAttachment: true };
+    if (missingAttachment || removedAttachmentRows) return { attachmentChanged: true };
     const inputLimit = rfqInputLimitIssue(request);
     if (inputLimit) return {
       message: inputLimit.message,
@@ -229,9 +241,9 @@ export function useSourcingIntake({
       setInvalidField(validationError.field);
       const submitButton = event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]');
       const openedListEditor = validationError.listItem && submitButton && editInvalidItem(validationError.listItem, submitButton);
-      setError(openedListEditor || validationError.missingAttachment ? "" : validationError.message);
+      setError(openedListEditor || validationError.attachmentChanged ? "" : validationError.message);
       setSubmitted(null);
-      const field = validationError.missingAttachment ? savedListCheckboxName : validationError.field;
+      const field = validationError.attachmentChanged ? savedListCheckboxName : validationError.field;
       if (field) {
         const input = event.currentTarget.elements.namedItem(field);
         if (input instanceof HTMLElement) {
@@ -315,7 +327,9 @@ export function useSourcingIntake({
     selectSourcingBatch,
     includeSavedList,
     missingAttachment,
-    unavailableListHandoff: listHandoffStatus === "unavailable" && !includeSavedList,
+    removedAttachmentRows,
+    keepRemainingSourcingItems,
+    unavailableListHandoff: listHandoff.status === "unavailable" && !includeSavedList,
     setIncludeSavedList,
     restoredSessionInput,
     error,

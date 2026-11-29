@@ -26,7 +26,8 @@ export function SourcingIntakeForm(props: SourcingIntakeFormProps) {
     successTitle = "Request received", optionalChips, onActivityChange } = props;
   const intake = useSourcingIntake(props);
   const { state, availableSourcingItems, sourcingListItems, hasSelectedBatch, canSelectBatch, selectSourcingBatch,
-    includeSavedList, setIncludeSavedList, missingAttachment, unavailableListHandoff, error, fieldError, hasFieldError, hasSelectedNeed, submitted, submitting,
+    includeSavedList, setIncludeSavedList, missingAttachment, removedAttachmentRows, keepRemainingSourcingItems,
+    unavailableListHandoff, error, fieldError, hasFieldError, hasSelectedNeed, submitted, submitting,
     requestReferenceConflict, retryReferenceReady, turnstileToken, turnstileResetKey, turnstileAvailable,
     setTurnstileAvailable, setTurnstileToken, resolvedProductContext, hasPageContext, trackIntakeStart,
     handleTurnstileFailure, updateField, toggleChip, applyStarterTemplate, startAnotherRequest,
@@ -103,7 +104,8 @@ export function SourcingIntakeForm(props: SourcingIntakeFormProps) {
         </fieldset>
         {hasPageContext ? <RequestContextCard productContext={resolvedProductContext} draftReady={Boolean(state.productInput.trim())} compact /> : null}
         {availableSourcingItems.length || missingAttachment ? <SourcingListSummary items={availableSourcingItems} included={includeSavedList}
-          includedItems={sourcingListItems} batchSelected={hasSelectedBatch}
+          includedItems={sourcingListItems} batchSelected={hasSelectedBatch} removedRows={removedAttachmentRows}
+          onKeepRemaining={keepRemainingSourcingItems}
           submitting={submitting} onIncludeChange={(included) => {
             setIncludeSavedList(included);
             if (!included && !availableSourcingItems.length) formRef.current?.querySelector<HTMLTextAreaElement>("#sourcing-product-input")?.focus();
