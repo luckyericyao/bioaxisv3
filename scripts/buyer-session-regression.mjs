@@ -1063,6 +1063,41 @@ try {
     }
     assert.equal(submissions.length, 0);
   });
+  await scenario("39-sample-request-keeps-the-equivalent-target", null, async (page, submissions) => {
+    const catalog = "AB-430641/2";
+    const supplier = "QA Supplier + Co. & Sons";
+    const source = `/equivalent-finder?query=${encodeURIComponent(catalog)}`;
+    const equivalent = new URL(`/equivalent-finder?${new URLSearchParams({ catalog, supplier })}`, baseUrl);
+    await page.goto(equivalent.href, { waitUntil: "networkidle" });
+    await page.getByText("Start review", { exact: true }).click();
+    assert.equal(await page.locator("#sourcing-supplier").inputValue(), supplier);
+    assert.equal(await page.locator("#sourcing-catalog").inputValue(), catalog);
+
+    const sample = page.getByRole("link", { name: "Request sample first", exact: true });
+    const target = new URL(await sample.getAttribute("href"), baseUrl);
+    for (const [key, expected] of Object.entries({ requestType: "sample", type: "sample", query: catalog, catalogNumber: catalog, supplier, sourcePage: source })) {
+      assert.equal(target.searchParams.get(key), expected);
+    }
+    await sample.click();
+    await page.waitForURL((url) => url.pathname === "/request-quote");
+    assert.equal(await page.locator("#sourcing-supplier").inputValue(), supplier);
+    assert.equal(await page.locator("#sourcing-catalog").inputValue(), catalog);
+    assert.ok((await page.locator("#sourcing-product-input").inputValue()).split("\n").includes(`Search term: ${catalog}`));
+    await page.locator("#sourcing-email").fill("qa@example.test");
+    await page.getByRole("button", { name: "Send sourcing request", exact: true }).click();
+    await checkConfirmation(page);
+    assert.equal(submissions.length, 1);
+    assert.equal(submissions[0].requestType, "sample");
+    assert.equal(submissions[0].currentSupplier, supplier);
+    assert.equal(submissions[0].catalogNumber, catalog);
+    assert.equal(submissions[0].productName, catalog);
+    assert.equal(submissions[0].sourcePageUrl, source);
+
+    await page.goto(new URL("/equivalent-finder?query=filter+tips", baseUrl).href, { waitUntil: "networkidle" });
+    const descriptionTarget = new URL(await sample.getAttribute("href"), baseUrl);
+    assert.equal(descriptionTarget.searchParams.get("query"), "filter tips");
+    assert.equal(descriptionTarget.searchParams.has("catalogNumber"), false, "A generic query is not necessarily a catalog number");
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);

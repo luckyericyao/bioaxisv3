@@ -127,14 +127,19 @@ function defaultEquivalentMessage({ query, supplier, need }: { query?: string; s
 
 export default async function EquivalentFinderPage({ searchParams }: EquivalentFinderPageProps) {
   const params = await searchParams;
-  const initialQuery = first(params?.catalog) ?? first(params?.query) ?? first(params?.product) ?? "";
+  const catalogReference = first(params?.catalog) ?? "";
+  const initialQuery = catalogReference || (first(params?.query) ?? first(params?.product) ?? "");
   const initialSupplier = first(params?.supplier) ?? "";
   const initialNeed = first(params?.need) ?? "";
   const sourcePage = initialQuery ? `/equivalent-finder?query=${encodeURIComponent(initialQuery)}` : "/equivalent-finder";
   const requestParams = new URLSearchParams({ requestType: "equivalent", sourcePage });
   if (initialQuery) requestParams.set("query", initialQuery);
+  if (catalogReference) requestParams.set("catalogNumber", catalogReference);
   if (initialSupplier) requestParams.set("supplier", initialSupplier);
   if (initialNeed) requestParams.set("need", initialNeed);
+  const sampleParams = new URLSearchParams(requestParams);
+  sampleParams.set("requestType", "sample");
+  sampleParams.set("type", "sample");
   const defaultMessage = defaultEquivalentMessage({
     query: initialQuery,
     supplier: initialSupplier,
@@ -162,6 +167,7 @@ export default async function EquivalentFinderPage({ searchParams }: EquivalentF
               product: initialQuery,
               title: "Send the current product.",
               defaultMessage,
+              initialDetails: { currentSupplier: initialSupplier, catalogNumber: catalogReference },
               productFieldLabel: "Current product, catalog number, or supplier line",
               submitLabel: "Send review request",
               optionalChips: intakePriorities
@@ -171,7 +177,7 @@ export default async function EquivalentFinderPage({ searchParams }: EquivalentF
             <span className="text-xs font-medium text-bioaxis-accent">Add your requirement <span aria-hidden="true">· +</span></span>
           </SourcingIntakeDisclosure>
           <Link
-            href="/request-quote?type=sample&requestType=sample"
+            href={`/request-quote?${sampleParams}`}
             className="inline-flex min-h-11 items-center justify-center border border-bioaxis-line px-4 text-xs font-semibold  text-bioaxis-steel transition hover:border-bioaxis-accent hover:text-bioaxis-accent sm:justify-self-start"
           >
             Request sample first
