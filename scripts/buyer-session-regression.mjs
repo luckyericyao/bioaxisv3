@@ -1098,6 +1098,25 @@ try {
     assert.equal(descriptionTarget.searchParams.get("query"), "filter tips");
     assert.equal(descriptionTarget.searchParams.has("catalogNumber"), false, "A generic query is not necessarily a catalog number");
   });
+  await scenario("40-resource-equivalent-link-retains-its-search-term", null, async (page, submissions) => {
+    const query = "filtered pipette tips";
+    await page.goto(new URL("/resources/filtered-vs-non-filtered-pipette-tips", baseUrl).href, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "Review equivalent", exact: true })
+      .and(page.locator('a[href*="&q="]')).click();
+    await page.waitForURL((url) => url.pathname === "/equivalent-finder" && url.searchParams.get("q") === query);
+    await page.getByText("Start review", { exact: true }).click();
+    assert.equal(await page.locator("#sourcing-product-input").inputValue(), query);
+    const fallback = new URL(await page.getByRole("link", { name: "Open request form", exact: true }).getAttribute("href"), baseUrl);
+    assert.equal(fallback.searchParams.get("requestType"), "equivalent");
+    assert.equal(fallback.searchParams.get("query"), query);
+    assert.equal(fallback.searchParams.has("catalogNumber"), false);
+
+    await page.getByRole("link", { name: "Request sample first", exact: true }).click();
+    await page.waitForURL((url) => url.pathname === "/request-quote" && url.searchParams.get("requestType") === "sample");
+    assert.ok((await page.locator("#sourcing-product-input").inputValue()).split("\n").includes(`Search term: ${query}`));
+    assert.equal(await page.locator("#sourcing-catalog").inputValue(), "");
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);

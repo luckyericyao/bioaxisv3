@@ -128,7 +128,7 @@ function defaultEquivalentMessage({ query, supplier, need }: { query?: string; s
 export default async function EquivalentFinderPage({ searchParams }: EquivalentFinderPageProps) {
   const params = await searchParams;
   const catalogReference = first(params?.catalog) ?? "";
-  const initialQuery = catalogReference || (first(params?.query) ?? first(params?.product) ?? "");
+  const initialQuery = catalogReference || first(params?.query) || first(params?.q) || first(params?.product) || "";
   const initialSupplier = first(params?.supplier) ?? "";
   const initialNeed = first(params?.need) ?? "";
   const sourcePage = initialQuery ? `/equivalent-finder?query=${encodeURIComponent(initialQuery)}` : "/equivalent-finder";
