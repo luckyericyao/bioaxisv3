@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SourcingIntakeDisclosure } from "@/components/forms/SourcingIntakeDisclosure";
 import { PageHero } from "@/components/ui/PageHero";
-import { buildRequestHref } from "@/data/productTaxonomy";
+import { getProductItemBySlug, getProductItemHref } from "@/data/productItems";
+import { buildRequestHref, getFamilyBySlug } from "@/data/productTaxonomy";
 import { createRouteMetadata } from "@/lib/siteMetadata";
+import type { BioAxisProductContext } from "@/lib/submitBioAxisRequest";
 
 export const metadata: Metadata = createRouteMetadata({
   title: "Equivalent Review | BioAxis",
@@ -105,6 +107,29 @@ function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+type ProductPath = { segment?: string; subcategory?: string; family?: string; product?: string };
+
+function resolveReviewTarget({ segment, subcategory, family, product }: ProductPath) {
+  if (!segment || !subcategory || !family) return null;
+  const itemMatch = product ? getProductItemBySlug(segment, subcategory, family, product) : null;
+  const match = product ? itemMatch : getFamilyBySlug(segment, subcategory, family);
+  if (!match) return null;
+
+  const item = itemMatch?.productItem;
+  const productUrl = product ? getProductItemHref(segment, subcategory, family, product)
+    : `/products/${segment}/${subcategory}/${family}`;
+  const context: BioAxisProductContext = {
+    productName: item?.name ?? match.family.name,
+    productFamily: match.family.name,
+    productCategory: match.subcategory.name,
+    productSegment: match.segment.name,
+    productUrl,
+    relevantSpecs: (item?.commonSpecifications ?? match.family.keySpecifications).slice(0, 8),
+    documentationNotes: (item?.documentationNeeds ?? match.family.documentationChecklist).slice(0, 8)
+  };
+  return { productUrl, context };
+}
+
 function defaultEquivalentMessage({ query, supplier, need }: { query?: string; supplier?: string; need?: string }) {
   const providedContext = [supplier, query].filter(Boolean).join(" ").trim();
 
@@ -127,12 +152,25 @@ function defaultEquivalentMessage({ query, supplier, need }: { query?: string; s
 
 export default async function EquivalentFinderPage({ searchParams }: EquivalentFinderPageProps) {
   const params = await searchParams;
+  const productPath = {
+    segment: first(params?.segment),
+    subcategory: first(params?.subcategory) || first(params?.category),
+    family: first(params?.family),
+    product: first(params?.product)
+  };
+  const target = resolveReviewTarget(productPath);
+  const freeTextProduct = !productPath.segment && !productPath.subcategory && !productPath.family ? productPath.product : "";
   const catalogReference = first(params?.catalog) ?? "";
-  const initialQuery = catalogReference || first(params?.query) || first(params?.q) || first(params?.product) || "";
+  const initialQuery = catalogReference || first(params?.query) || first(params?.q) || target?.context.productName || freeTextProduct || "";
   const initialSupplier = first(params?.supplier) ?? "";
   const initialNeed = first(params?.need) ?? "";
-  const sourcePage = initialQuery ? `/equivalent-finder?query=${encodeURIComponent(initialQuery)}` : "/equivalent-finder";
+  const sourcePage = target?.productUrl ?? (initialQuery ? `/equivalent-finder?query=${encodeURIComponent(initialQuery)}` : "/equivalent-finder");
   const requestParams = new URLSearchParams({ requestType: "equivalent", sourcePage });
+  if (target) {
+    for (const [key, value] of Object.entries(productPath)) {
+      if (value) requestParams.set(key, value);
+    }
+  }
   if (initialQuery) requestParams.set("query", initialQuery);
   if (catalogReference) requestParams.set("catalogNumber", catalogReference);
   if (initialSupplier) requestParams.set("supplier", initialSupplier);
@@ -164,7 +202,8 @@ export default async function EquivalentFinderPage({ searchParams }: EquivalentF
             intake={{
               requestType: "equivalent",
               sourcePage,
-              product: initialQuery,
+              product: target?.context.productName ?? initialQuery,
+              productContext: target?.context,
               title: "Send the current product.",
               defaultMessage,
               initialDetails: { currentSupplier: initialSupplier, catalogNumber: catalogReference },

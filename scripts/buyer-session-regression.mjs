@@ -1117,6 +1117,57 @@ try {
     assert.equal(await page.locator("#sourcing-catalog").inputValue(), "");
     assert.equal(submissions.length, 0);
   });
+  await scenario("41-equivalent-review-keeps-known-product-and-family-context", null, async (page, submissions) => {
+    const familyPath = "/products/liquid-handling/pipette-tips/filtered-pipette-tips";
+    for (const [path, name] of [[familyPath, "Filtered Pipette Tips"], [productPath, "Filtered 200 µL Pipette Tips"]]) {
+      await page.goto(new URL(path, baseUrl).href, { waitUntil: "networkidle" });
+      await page.getByText("Compare this target with a current supplier", { exact: true }).click();
+      await page.getByRole("link", { name: "Compare equivalent path", exact: true }).click();
+      await page.waitForURL((url) => url.pathname === "/equivalent-finder");
+      await page.getByText("Start review", { exact: true }).click();
+      assert.equal(await page.locator("#sourcing-product-input").inputValue(), name);
+      const reviewContext = page.locator("[data-product-context-summary]");
+      const displayPath = path.replace("200ul", "200 µL");
+      await reviewContext.getByText("More context", { exact: true }).click();
+      assert.ok((await reviewContext.locator("dd").allTextContents()).includes(displayPath));
+
+      const reviewLink = page.getByRole("link", { name: "Open request form", exact: true });
+      const sampleLink = page.getByRole("link", { name: "Request sample first", exact: true });
+      for (const [link, type] of [[reviewLink, "equivalent"], [sampleLink, "sample"]]) {
+        const params = new URL(await link.getAttribute("href"), baseUrl).searchParams;
+        for (const [key, value] of Object.entries({
+          requestType: type, segment: "liquid-handling", subcategory: "pipette-tips", family: "filtered-pipette-tips",
+          product: path === productPath ? "filtered-200ul-pipette-tips" : null, sourcePage: path, query: name
+        })) {
+          assert.equal(params.get(key), value);
+        }
+        assert.equal(params.has("catalogNumber"), false, "A BioAxis product path is not a supplier catalog reference");
+      }
+
+      await sampleLink.click();
+      await page.waitForURL((url) => url.pathname === "/request-quote" && url.searchParams.get("requestType") === "sample");
+      const sampleContext = page.locator("[data-product-context-summary]");
+      assert.equal(await sampleContext.getByText(name, { exact: true }).first().isVisible(), true);
+      await sampleContext.getByText("More context", { exact: true }).click();
+      assert.ok((await sampleContext.locator("dd").allTextContents()).includes(displayPath));
+    }
+
+    await page.locator("#sourcing-email").fill("qa@example.test");
+    await page.getByRole("button", { name: "Send sourcing request", exact: true }).click();
+    await checkConfirmation(page);
+    assert.equal(submissions.length, 1);
+    assert.equal(submissions[0].requestType, "sample");
+    assert.equal(submissions[0].productName, "Filtered 200 µL Pipette Tips");
+    assert.equal(submissions[0].productFamily, "Filtered Pipette Tips");
+    assert.equal(submissions[0].sourcePageUrl, productPath);
+
+    await page.goto(new URL("/equivalent-finder?segment=liquid-handling&subcategory=pipette-tips&family=filtered-pipette-tips&product=unknown-configuration", baseUrl).href, { waitUntil: "networkidle" });
+    await page.getByText("Start review", { exact: true }).click();
+    assert.equal(await page.locator("#sourcing-product-input").inputValue(), "");
+    assert.equal(await page.locator("[data-product-context-summary]").count(), 0);
+    const invalidReview = new URL(await page.getByRole("link", { name: "Open request form", exact: true }).getAttribute("href"), baseUrl);
+    assert.equal(invalidReview.searchParams.has("product"), false);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);
