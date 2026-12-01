@@ -1168,6 +1168,26 @@ try {
     const invalidReview = new URL(await page.getByRole("link", { name: "Open request form", exact: true }).getAttribute("href"), baseUrl);
     assert.equal(invalidReview.searchParams.has("product"), false);
   });
+  await scenario("42-guide-documentation-keeps-the-product-and-source", null, async (page, submissions) => {
+    const guide = "/resources/filtered-vs-non-filtered-pipette-tips";
+    const productName = "filtered pipette tips";
+    await page.goto(new URL(guide, baseUrl).href, { waitUntil: "networkidle" });
+    const actions = page.locator("[data-resource-actions]");
+    assert.equal(await actions.getByRole("link").count(), 5);
+    assert.equal(await page.getByRole("link", { name: "Review equivalent", exact: true }).count(), 1);
+    const docs = actions.getByRole("link", { name: "Request documents", exact: true });
+    const target = new URL(await docs.getAttribute("href"), baseUrl);
+    assert.equal(target.searchParams.get("requestType"), "documentation");
+    assert.equal(target.searchParams.get("productName"), productName);
+    assert.equal(target.searchParams.get("sourcePage"), guide);
+    await docs.click();
+    await page.waitForURL((url) => url.pathname === "/request-quote" && url.searchParams.get("requestType") === "documentation");
+    const card = page.locator("[data-product-context-summary]");
+    await card.getByText(productName, { exact: true }).first().waitFor();
+    await card.getByText("More context", { exact: true }).click();
+    assert.ok((await card.locator("dd").allTextContents()).includes(guide));
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);

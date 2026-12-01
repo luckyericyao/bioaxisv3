@@ -1585,27 +1585,27 @@ for (const href of resourceGuideLinks) {
   const html = await response.text();
   const pageText = textOnly(html);
   checkForbiddenVisibleStrings(href, pageText);
-  ["Related products", "Review equivalent", "Request sample", "Prepare RFQ"].forEach((label) => {
-    if (!pageText.includes(label)) {
+  const actionMarkup = html.match(/<div\b[^>]*data-resource-actions="true"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? "";
+  const actionLinks = hrefsFromHtml(actionMarkup).map((link) => new URL(link, baseUrl));
+  const actionText = textOnly(actionMarkup);
+  ["Related products", "Review equivalent", "Request sample", "Prepare RFQ", "Request documents"].forEach((label) => {
+    if (!actionText.includes(label)) {
       failures.push(`/resources guide link ${href}: missing guide CTA ${label}`);
     }
   });
 
-  ["Need sourcing help for this category?", "Start RFQ", "Request documents"].forEach((label) => {
-    if (!pageText.includes(label)) {
-      failures.push(`/resources guide link ${href}: missing conversion CTA ${label}`);
-    }
-  });
-
-  [
-    { pathname: "/request-quote", params: { type: "product-list", requestType: "product-list-review" } },
-    { pathname: "/equivalent-finder", params: { sourcePage: "resource-guide" } },
-    { pathname: "/request-quote", params: { type: "documentation", requestType: "documentation" } }
-  ].forEach((cta) => {
-    if (!hasHrefWithParams(html, cta.pathname, cta.params)) {
-      failures.push(`/resources guide link ${href}: missing conversion CTA href ${cta.params.type}`);
-    }
-  });
+  const requestLinks = actionLinks.filter((url) => url.pathname === "/request-quote");
+  const sample = requestLinks.find((url) => url.searchParams.get("requestType") === "sample");
+  const documentation = requestLinks.find((url) => url.searchParams.get("requestType") === "documentation");
+  const rfq = requestLinks.find((url) => ["quote", "product-list-review"].includes(url.searchParams.get("requestType")));
+  if (actionLinks.length !== 5 || !actionLinks.some((url) => /^\/products(?:\/|$)/.test(url.pathname) || url.pathname === "/quality")
+    || !actionLinks.some((url) => url.pathname === "/equivalent-finder")
+    || [sample, documentation, rfq].some((url) => url?.searchParams.get("sourcePage") !== href)) {
+    failures.push(`/resources guide link ${href}: expected one contextual product, equivalent, sample, RFQ and documentation action`);
+  }
+  if (rfq?.searchParams.get("productName") !== documentation?.searchParams.get("productName")) {
+    failures.push(`/resources guide link ${href}: documentation action drops the guide product name`);
+  }
 }
 
 for (const href of discoveredNavLinks) {

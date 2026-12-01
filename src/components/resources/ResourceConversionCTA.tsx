@@ -1,24 +1,29 @@
 import Link from "next/link";
+import type { ResourceArticle } from "@/data/resourceArticles";
+import { bioAxisSiteUrl } from "@/lib/siteMetadata";
 
-const actions = [
-  {
-    label: "Start RFQ",
-    href: "/request-quote?type=product-list&requestType=product-list-review",
-    primary: true
-  },
-  {
-    label: "Review equivalent",
-    href: "/equivalent-finder?sourcePage=resource-guide",
-    primary: false
-  },
-  {
-    label: "Request documents",
-    href: "/request-quote?type=documentation&requestType=documentation",
-    primary: false
+type ResourceActions = Pick<ResourceArticle, "slug" | "productHref" | "equivalentHref" | "sampleHref" | "rfqHref">;
+
+export function ResourceConversionCTA({ article }: { article: ResourceActions }) {
+  const sourcePage = `/resources/${article.slug}`;
+  const rfq = new URL(article.rfqHref, bioAxisSiteUrl);
+  rfq.searchParams.set("sourcePage", sourcePage);
+  const docs = new URL(rfq);
+  docs.searchParams.set("requestType", "documentation");
+  docs.searchParams.set("type", "documentation");
+  if (rfq.searchParams.get("requestType") === "documentation") {
+    rfq.searchParams.set("requestType", "product-list-review");
+    rfq.searchParams.set("type", "product-list");
   }
-];
-
-export function ResourceConversionCTA() {
+  const sample = new URL(article.sampleHref, bioAxisSiteUrl);
+  sample.searchParams.set("sourcePage", sourcePage);
+  const actions = [
+    { label: "Prepare RFQ", href: `${rfq.pathname}${rfq.search}`, primary: true },
+    { label: "Related products", href: article.productHref },
+    { label: "Review equivalent", href: article.equivalentHref },
+    { label: "Request sample", href: `${sample.pathname}${sample.search}` },
+    { label: "Request documents", href: `${docs.pathname}${docs.search}` }
+  ];
   return (
     <section className="mt-12 border border-bioaxis-line bg-bioaxis-panel p-6">
       <p className="text-sm font-semibold  text-bioaxis-accent">Sourcing next step</p>
@@ -26,7 +31,7 @@ export function ResourceConversionCTA() {
       <p className="mt-4 text-sm leading-6 text-bioaxis-muted">
         Send the current supplier line, catalog reference, or product list. BioAxis can help structure equivalent options, documents, samples, and quote next steps.
       </p>
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      <div data-resource-actions="true" className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {actions.map((action) => (
           <Link
             key={action.label}
