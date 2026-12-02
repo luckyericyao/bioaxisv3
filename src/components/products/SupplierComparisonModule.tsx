@@ -1,5 +1,6 @@
-import Link from "next/link";
 import { AddToSourcingListButton } from "@/components/sourcing/AddToSourcingListButton";
+import { buildEquivalentFinderHref } from "@/lib/productRequestHref";
+import { SourcingRequestLink } from "./SourcingRequestLink";
 
 type SupplierComparisonModuleProps = {
   title: string;
@@ -55,12 +56,12 @@ export function SupplierComparisonModule({
                 familyTitle={familyTitle}
                 productTitle={productTitle}
               />
-              <Link
-                href={`/equivalent-finder?requestType=equivalent&segment=${segmentSlug}&subcategory=${categorySlug}&family=${familySlug}${productSlug ? `&product=${productSlug}` : ""}`}
+              <SourcingRequestLink
+                href={buildEquivalentFinderHref({ segment: segmentSlug, category: categorySlug, family: familySlug, product: productSlug })}
                 className="inline-flex min-h-11 items-center justify-center border border-bioaxis-line px-5 text-sm font-semibold  text-bioaxis-steel transition hover:border-bioaxis-accent hover:text-bioaxis-accent"
               >
                 Compare equivalent path
-              </Link>
+              </SourcingRequestLink>
             </div>
             </div>
             <div className="grid gap-5">

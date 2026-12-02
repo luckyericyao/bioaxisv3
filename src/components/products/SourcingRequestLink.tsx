@@ -20,9 +20,9 @@ function ContextualRequestLink({ href, className, children, preserveProductQuery
   const query = currentParams.get("query") || currentParams.get("q");
   const target = new URL(href, "https://bioaxis.local");
   let requestHref = href;
-  if (query && target.origin === "https://bioaxis.local" && target.pathname === "/request-quote") {
+  if (query && target.origin === "https://bioaxis.local" && (target.pathname === "/request-quote" || target.pathname === "/equivalent-finder")) {
     if (!target.searchParams.has("query")) target.searchParams.set("query", query);
-    target.searchParams.set("sourcePage", `${pathname}?q=${encodeURIComponent(query)}`);
+    if (target.pathname === "/request-quote") target.searchParams.set("sourcePage", `${pathname}?q=${encodeURIComponent(query)}`);
     requestHref = `${target.pathname}${target.search}${target.hash}`;
   } else if (query && preserveProductQuery && target.origin === "https://bioaxis.local" && target.pathname.startsWith("/products/")) {
     if (!target.searchParams.has("q")) target.searchParams.set("q", query);
