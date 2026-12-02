@@ -1957,7 +1957,7 @@ if (!sourcingIntakeFormSource.includes("submitting") || !sourcingIntakeFormSourc
   failures.push("SourcingIntakeForm: missing idle/submitting/success/error state wiring");
 }
 
-["createInitialIntakeState", "startAnotherRequest", "setState((current) =>", "email: current.email", "retainUnsubmittedSourcingItems"].forEach((label) => {
+["createInitialIntakeState", "startAnotherRequest", "retainUnsubmittedSourcingItems"].forEach((label) => {
   if (!sourcingIntakeFormSource.includes(label)) {
     failures.push(`SourcingIntakeForm: missing clean follow-up request reset behavior ${label}`);
   }

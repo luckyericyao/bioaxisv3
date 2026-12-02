@@ -27,6 +27,7 @@ export function useSourcingIntake({
   product,
   defaultMessage = "",
   initialDetails,
+  compact,
   contextLocked = false,
   productContext,
   handoffMode,
@@ -39,6 +40,7 @@ export function useSourcingIntake({
   const intakeStartedRef = useRef(false);
   const submittingRef = useRef(false);
   const [state, setState] = useState<IntakeState>(() => createInitialIntakeState(normalizedRequestType, defaultMessage, initialDetails));
+  const initialState = useRef(state);
   const [error, setError] = useState("");
   const [invalidField, setInvalidField] = useState<RequestInputName>();
   const [submitted, setSubmitted] = useState<SubmitState | null>(null);
@@ -76,6 +78,11 @@ export function useSourcingIntake({
   const [includeListChoice, setIncludeListChoice] = useState<boolean | null>(null);
   const [attachment, setAttachment] = useState<{ rows: ReadonlyMap<string, string>; batched: boolean } | null>(null);
   const includeSavedList = includeListChoice ?? (listHandoff.status === "restored");
+  const hasUnsavedChanges = Boolean(compact && !submitted && (
+    state.detailChips.length || attachment?.batched || includeSavedList !== (listHandoff.status === "restored") ||
+    (Object.keys(initialState.current) as (keyof IntakeState)[]).some((field) =>
+      field !== "website" && field !== "detailChips" && state[field] !== initialState.current[field])
+  ));
   const sourcingListItems = !includeSavedList ? [] : attachment
     ? availableSourcingItems.filter((item) => attachment.rows.get(item.id) === item.addedAt)
     : availableSourcingItems;
@@ -187,10 +194,9 @@ export function useSourcingIntake({
     startedAtRef.current = Date.now();
     requestIdRef.current = null;
     intakeStartedRef.current = false;
-    setState((current) => ({
-      ...createInitialIntakeState(current.requestType),
-      email: current.email
-    }));
+    const nextState = { ...createInitialIntakeState(state.requestType), email: state.email };
+    initialState.current = nextState;
+    setState(nextState);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -320,6 +326,7 @@ export function useSourcingIntake({
 
   return {
     state,
+    hasUnsavedChanges,
     availableSourcingItems,
     sourcingListItems,
     hasSelectedBatch: attachment?.batched ?? false,

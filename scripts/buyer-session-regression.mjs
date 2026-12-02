@@ -1002,6 +1002,8 @@ try {
     assert.equal(submissions[0].productList, "QA replacement sample request");
     await page.getByRole("button", { name: "Start another request", exact: true }).click();
     assert.equal(await notice.count(), 0, "A fresh draft must not carry the earlier missing-list notice");
+    assert.equal(await input.inputValue(), "", "A new request must not carry the previous sourcing need");
+    assert.equal(await page.locator("#sourcing-email").inputValue(), "qa@example.test", "A new request retains the reply address");
   });
   await scenario("37-restored-handoff-requires-review-when-one-row-is-missing", () => {
     const first = { id: "qa-removed", title: "QA removed row", href: "/products/liquid-handling", addedAt: "2026-01-01T00:00:00.000Z" };
@@ -1248,6 +1250,45 @@ try {
     await page.waitForURL((url) => url.pathname === "/request-quote" && url.searchParams.get("requestType") === "sample");
     assert.equal(new URL(page.url()).searchParams.get("sourcePage"), sourcePage);
     assert.equal(await page.locator("#sourcing-supplier").inputValue(), supplier);
+    assert.equal(submissions.length, 0);
+  });
+  await scenario("45-compact-request-guards-edited-draft-before-handoff", null, async (page, submissions) => {
+    const original = new URL("/equivalent-finder?query=AB-430641", baseUrl).href;
+    await page.goto(original, { waitUntil: "networkidle" });
+    const toggle = page.getByText("Start review", { exact: true });
+    await toggle.click();
+    const product = page.locator("#sourcing-product-input");
+    const email = page.locator("#sourcing-email");
+    await product.fill("Unsubmitted browser-only product draft");
+    await email.fill("local-draft@example.test");
+    const fallback = page.getByRole("link", { name: "Open request form", exact: true });
+    async function answerHandoff(click, accept = false) {
+      const result = page.waitForEvent("dialog").then(async (dialog) => {
+        const message = dialog.message();
+        if (accept) await dialog.accept();
+        else await dialog.dismiss();
+        return [dialog.type(), message];
+      });
+      const [[type, message]] = await Promise.all([result, click()]);
+      assert.equal(type, "confirm");
+      assert.match(message, /edits will not carry over/);
+    }
+    await answerHandoff(() => fallback.press("Enter"));
+    assert.equal(page.url(), original);
+    assert.equal(await fallback.evaluate((link) => link === document.activeElement), true);
+    assert.equal(await product.inputValue(), "Unsubmitted browser-only product draft");
+    assert.equal(await email.inputValue(), "local-draft@example.test");
+    await toggle.click();
+    const sample = page.getByRole("link", { name: "Request sample first", exact: true });
+    await answerHandoff(() => sample.click());
+    assert.equal(page.url(), original);
+    await toggle.click();
+    assert.equal(await product.inputValue(), "Unsubmitted browser-only product draft");
+    await answerHandoff(() => sample.click(), true);
+    await page.waitForURL((url) => url.pathname === "/request-quote" && url.searchParams.get("requestType") === "sample");
+    assert.equal(new URL(page.url()).searchParams.get("query"), "AB-430641");
+    assert.doesNotMatch(decodeURIComponent(page.url()), /browser-only|local-draft/);
+    assert.equal(await email.inputValue(), "");
     assert.equal(submissions.length, 0);
   });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));

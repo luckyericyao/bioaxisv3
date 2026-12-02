@@ -214,6 +214,11 @@ export default async function EquivalentFinderPage({ searchParams }: EquivalentF
             className="border border-bioaxis-line bg-white shadow-[0_18px_55px_rgba(15,76,129,0.08)]"
             summaryClassName="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 text-sm font-semibold text-bioaxis-text outline-none transition hover:bg-bioaxis-panelSoft focus-visible:ring-2 focus-visible:ring-bioaxis-accent [&::-webkit-details-marker]:hidden"
             fallbackHref={`/request-quote?${requestParams}`}
+            secondaryAction={{
+              href: `/request-quote?${sampleParams}`,
+              label: "Request sample first",
+              className: "inline-flex min-h-11 items-center justify-center border border-bioaxis-line px-4 text-xs font-semibold text-bioaxis-steel transition hover:border-bioaxis-accent hover:text-bioaxis-accent sm:justify-self-start"
+            }}
             intake={{
               requestType: "equivalent",
               sourcePage,
@@ -231,12 +236,6 @@ export default async function EquivalentFinderPage({ searchParams }: EquivalentF
             <span>Start review</span>
             <span className="text-xs font-medium text-bioaxis-accent">Add your requirement <span aria-hidden="true">· +</span></span>
           </SourcingIntakeDisclosure>
-          <Link
-            href={`/request-quote?${sampleParams}`}
-            className="inline-flex min-h-11 items-center justify-center border border-bioaxis-line px-4 text-xs font-semibold  text-bioaxis-steel transition hover:border-bioaxis-accent hover:text-bioaxis-accent sm:justify-self-start"
-          >
-            Request sample first
-          </Link>
         </div>
       </PageHero>
 

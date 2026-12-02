@@ -25,7 +25,7 @@ export function SourcingIntakeForm(props: SourcingIntakeFormProps) {
   const { title = "What do you need?", compact = false, handoffNotice, productFieldLabel, submitLabel,
     successTitle = "Request received", optionalChips, onActivityChange } = props;
   const intake = useSourcingIntake(props);
-  const { state, availableSourcingItems, sourcingListItems, hasSelectedBatch, canSelectBatch, selectSourcingBatch,
+  const { state, hasUnsavedChanges, availableSourcingItems, sourcingListItems, hasSelectedBatch, canSelectBatch, selectSourcingBatch,
     includeSavedList, setIncludeSavedList, missingAttachment, removedAttachmentRows, keepRemainingSourcingItems,
     unavailableListHandoff, error, fieldError, hasFieldError, hasSelectedNeed, submitted, submitting,
     requestReferenceConflict, retryReferenceReady, turnstileToken, turnstileResetKey, turnstileAvailable,
@@ -41,7 +41,7 @@ export function SourcingIntakeForm(props: SourcingIntakeFormProps) {
   const hadSubmittedRef = useRef(false);
   const activity = submitted ? "received" : submitting ? "sending" : error ? "attention" : "idle";
 
-  useEffect(() => { onActivityChange?.(activity); }, [activity, onActivityChange]);
+  useEffect(() => { onActivityChange?.(activity, hasUnsavedChanges); }, [activity, hasUnsavedChanges, onActivityChange]);
 
   useEffect(() => {
     if (submitted) {

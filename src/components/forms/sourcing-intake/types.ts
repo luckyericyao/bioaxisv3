@@ -16,7 +16,7 @@ export type SourcingHandoffMode = "text" | "list" | "legacy";
 export type SourcingIntakeActivity = "idle" | "sending" | "received" | "attention";
 
 export type SourcingIntakeFormProps = {
-  onActivityChange?: (activity: SourcingIntakeActivity) => void;
+  onActivityChange?: (activity: SourcingIntakeActivity, hasUnsavedChanges: boolean) => void;
   requestType?: SourcingIntakeRequestType | string;
   sourcePage?: string;
   segment?: string;
