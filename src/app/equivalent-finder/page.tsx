@@ -4,6 +4,7 @@ import { SourcingIntakeDisclosure } from "@/components/forms/SourcingIntakeDiscl
 import { PageHero } from "@/components/ui/PageHero";
 import { getProductItemBySlug, getProductItemHref } from "@/data/productItems";
 import { buildRequestHref, getFamilyBySlug } from "@/data/productTaxonomy";
+import { getResourceArticleBySlug } from "@/data/resourceArticles";
 import { createRouteMetadata } from "@/lib/siteMetadata";
 import type { BioAxisProductContext } from "@/lib/submitBioAxisRequest";
 
@@ -107,6 +108,11 @@ function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function guideSource(path: string | undefined) {
+  const slug = path?.match(/^\/resources\/([a-z0-9-]+)$/)?.[1];
+  return slug && getResourceArticleBySlug(slug) ? path : undefined;
+}
+
 type ProductPath = { segment?: string; subcategory?: string; family?: string; product?: string };
 
 function resolveReviewTarget({ segment, subcategory, family, product }: ProductPath) {
@@ -164,7 +170,8 @@ export default async function EquivalentFinderPage({ searchParams }: EquivalentF
   const initialQuery = catalogReference || first(params?.query) || first(params?.q) || target?.context.productName || freeTextProduct || "";
   const initialSupplier = first(params?.supplier) ?? "";
   const initialNeed = first(params?.need) ?? "";
-  const sourcePage = target?.productUrl ?? (initialQuery ? `/equivalent-finder?query=${encodeURIComponent(initialQuery)}` : "/equivalent-finder");
+  const sourcePage = target?.productUrl ?? guideSource(first(params?.sourcePage))
+    ?? (initialQuery ? `/equivalent-finder?query=${encodeURIComponent(initialQuery)}` : "/equivalent-finder");
   const requestParams = new URLSearchParams({ requestType: "equivalent", sourcePage });
   if (target) {
     for (const [key, value] of Object.entries(productPath)) {

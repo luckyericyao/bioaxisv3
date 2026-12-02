@@ -1599,7 +1599,7 @@ for (const href of resourceGuideLinks) {
   const documentation = requestLinks.find((url) => url.searchParams.get("requestType") === "documentation");
   const rfq = requestLinks.find((url) => ["quote", "product-list-review"].includes(url.searchParams.get("requestType")));
   if (actionLinks.length !== 5 || !actionLinks.some((url) => /^\/products(?:\/|$)/.test(url.pathname) || url.pathname === "/quality")
-    || !actionLinks.some((url) => url.pathname === "/equivalent-finder")
+    || !actionLinks.some((url) => url.pathname === "/equivalent-finder" && url.searchParams.get("sourcePage") === href)
     || [sample, documentation, rfq].some((url) => url?.searchParams.get("sourcePage") !== href)) {
     failures.push(`/resources guide link ${href}: expected one contextual product, equivalent, sample, RFQ and documentation action`);
   }

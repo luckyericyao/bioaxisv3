@@ -1100,21 +1100,31 @@ try {
   });
   await scenario("40-resource-equivalent-link-retains-its-search-term", null, async (page, submissions) => {
     const query = "filtered pipette tips";
-    await page.goto(new URL("/resources/filtered-vs-non-filtered-pipette-tips", baseUrl).href, { waitUntil: "networkidle" });
+    const guide = "/resources/filtered-vs-non-filtered-pipette-tips";
+    await page.goto(new URL(guide, baseUrl).href, { waitUntil: "networkidle" });
     await page.getByRole("link", { name: "Review equivalent", exact: true })
       .and(page.locator('a[href*="&q="]')).click();
     await page.waitForURL((url) => url.pathname === "/equivalent-finder" && url.searchParams.get("q") === query);
+    assert.equal(new URL(page.url()).searchParams.get("sourcePage"), guide);
     await page.getByText("Start review", { exact: true }).click();
     assert.equal(await page.locator("#sourcing-product-input").inputValue(), query);
+    const reviewContext = page.locator("[data-product-context-summary]");
+    await reviewContext.getByText("More context", { exact: true }).click();
+    assert.ok((await reviewContext.locator("dd").allTextContents()).includes(guide));
     const fallback = new URL(await page.getByRole("link", { name: "Open request form", exact: true }).getAttribute("href"), baseUrl);
     assert.equal(fallback.searchParams.get("requestType"), "equivalent");
     assert.equal(fallback.searchParams.get("query"), query);
+    assert.equal(fallback.searchParams.get("sourcePage"), guide);
     assert.equal(fallback.searchParams.has("catalogNumber"), false);
 
     await page.getByRole("link", { name: "Request sample first", exact: true }).click();
     await page.waitForURL((url) => url.pathname === "/request-quote" && url.searchParams.get("requestType") === "sample");
+    assert.equal(new URL(page.url()).searchParams.get("sourcePage"), guide);
     assert.ok((await page.locator("#sourcing-product-input").inputValue()).split("\n").includes(`Search term: ${query}`));
     assert.equal(await page.locator("#sourcing-catalog").inputValue(), "");
+    await page.goto(new URL("/equivalent-finder?sourcePage=%2Fresources%2Fnot-a-published-guide", baseUrl).href, { waitUntil: "networkidle" });
+    const unknownSample = new URL(await page.getByRole("link", { name: "Request sample first", exact: true }).getAttribute("href"), baseUrl);
+    assert.equal(unknownSample.searchParams.get("sourcePage"), "/equivalent-finder");
     assert.equal(submissions.length, 0);
   });
   await scenario("41-equivalent-review-keeps-known-product-and-family-context", null, async (page, submissions) => {

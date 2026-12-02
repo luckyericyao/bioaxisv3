@@ -17,10 +17,12 @@ export function ResourceConversionCTA({ article }: { article: ResourceActions })
   }
   const sample = new URL(article.sampleHref, bioAxisSiteUrl);
   sample.searchParams.set("sourcePage", sourcePage);
+  const equivalent = new URL(article.equivalentHref, bioAxisSiteUrl);
+  equivalent.searchParams.set("sourcePage", sourcePage);
   const actions = [
     { label: "Prepare RFQ", href: `${rfq.pathname}${rfq.search}`, primary: true },
     { label: "Related products", href: article.productHref },
-    { label: "Review equivalent", href: article.equivalentHref },
+    { label: "Review equivalent", href: `${equivalent.pathname}${equivalent.search}` },
     { label: "Request sample", href: `${sample.pathname}${sample.search}` },
     { label: "Request documents", href: `${docs.pathname}${docs.search}` }
   ];
