@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
-type SourcingRequestLinkProps = { href: string; className?: string; children: ReactNode; preserveProductQuery?: boolean };
+type SourcingRequestLinkProps = { href: string; className?: string; children: ReactNode; preserveProductQuery?: boolean; preserveProductList?: boolean };
 
 export function SourcingRequestLink(props: SourcingRequestLinkProps) {
   return (
@@ -14,23 +14,24 @@ export function SourcingRequestLink(props: SourcingRequestLinkProps) {
   );
 }
 
-function ContextualRequestLink({ href, className, children, preserveProductQuery = false }: SourcingRequestLinkProps) {
+function ContextualRequestLink({ href, className, children, preserveProductQuery = false, preserveProductList = true }: SourcingRequestLinkProps) {
   const currentParams = useSearchParams();
   const pathname = usePathname();
   const query = currentParams.get("query") || currentParams.get("q");
   const target = new URL(href, "https://bioaxis.local");
+  const isProductDetail = target.pathname.startsWith("/products/");
   let requestHref = href;
   if (query && target.origin === "https://bioaxis.local" && (target.pathname === "/request-quote" || target.pathname === "/equivalent-finder")) {
     if (!target.searchParams.has("query")) target.searchParams.set("query", query);
     if (target.pathname === "/request-quote") target.searchParams.set("sourcePage", `${pathname}?q=${encodeURIComponent(query)}`);
     requestHref = `${target.pathname}${target.search}${target.hash}`;
-  } else if (query && preserveProductQuery && target.origin === "https://bioaxis.local" && target.pathname.startsWith("/products/")) {
+  } else if (query && preserveProductQuery && target.origin === "https://bioaxis.local" && (target.pathname === "/products" || isProductDetail)) {
     if (!target.searchParams.has("q")) target.searchParams.set("q", query);
     requestHref = `${target.pathname}${target.search}${target.hash}`;
   }
 
-  const productList = currentParams.get("productList");
-  if (productList && target.origin === "https://bioaxis.local" && (target.pathname === "/request-quote" || (preserveProductQuery && target.pathname.startsWith("/products/")))) {
+  const productList = preserveProductList ? currentParams.get("productList") : null;
+  if (productList && target.origin === "https://bioaxis.local" && (target.pathname === "/request-quote" || (preserveProductQuery && isProductDetail))) {
     const contextual = new URL(requestHref, "https://bioaxis.local");
     if (!contextual.searchParams.has("productList")) contextual.searchParams.set("productList", productList.slice(0, 12000));
     requestHref = `${contextual.pathname}${contextual.search}${contextual.hash}`;

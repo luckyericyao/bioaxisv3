@@ -1322,6 +1322,35 @@ try {
     }
     assert.equal(submissions.length, 0);
   });
+  await scenario("47-catalog-breadcrumbs-keep-search-without-copying-the-list", null, async (page, submissions) => {
+    const query = "filtered 200 ul tips";
+    const familyPath = productPath.slice(0, productPath.lastIndexOf("/"));
+    const details = new URL(productPath, baseUrl);
+    details.searchParams.set("q", query);
+    details.searchParams.set("productList", "Browser-only QA list");
+    await page.goto(details.href, { waitUntil: "networkidle" });
+    const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb", exact: true });
+    const parent = breadcrumb.getByRole("link", { name: "Filtered Pipette Tips", exact: true });
+    const parentHref = new URL(await parent.getAttribute("href"), baseUrl);
+    assert.deepEqual([...parentHref.searchParams], [["q", query]]);
+    const breadcrumbData = await page.locator('script[type="application/ld+json"]').evaluateAll((scripts) =>
+      scripts.map((script) => JSON.parse(script.textContent)).find((data) => data["@type"] === "BreadcrumbList"));
+    assert.ok(breadcrumbData.itemListElement.some(({ item }) => item && new URL(item).pathname === familyPath));
+    assert.ok(breadcrumbData.itemListElement.every(({ item }) => !item || new URL(item).search === ""));
+
+    await parent.click();
+    await page.waitForURL((url) => url.pathname === familyPath && url.searchParams.get("q") === query);
+    const card = page.locator('[data-family-template-kind="specific"]').filter({ has: page.getByRole("heading", { name: "Filtered 200 µL Pipette Tips", exact: true }) });
+    await card.getByRole("link", { name: "Review configuration", exact: true }).click();
+    await page.waitForURL((url) => url.pathname === productPath && url.searchParams.get("q") === query);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const products = breadcrumb.getByRole("link", { name: "Products", exact: true });
+    await products.click();
+    await page.waitForURL((url) => url.pathname === "/products" && url.searchParams.get("q") === query);
+    assert.equal(await page.locator("#product-search").inputValue(), query);
+    assert.ok(await page.locator('[data-search-result-card="true"]').first().isVisible());
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);
