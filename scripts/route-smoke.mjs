@@ -1615,12 +1615,17 @@ for (const href of discoveredNavLinks) {
   }
 }
 
-const equivalentsResponse = await fetchReadOnly(new URL("/equivalents", baseUrl), { redirect: "manual" });
-const equivalentsLocation = equivalentsResponse.headers.get("location") ?? "";
-if (![307, 308].includes(equivalentsResponse.status) || !equivalentsLocation.includes("/equivalent-finder")) {
-  failures.push(`/equivalents: expected redirect to /equivalent-finder, got ${equivalentsResponse.status} ${equivalentsLocation}`);
-} else {
-  console.log(`/equivalents: ${equivalentsResponse.status} -> ${equivalentsLocation}`);
+for (const query of ["", "?q=filter+tips&q=second&supplier=QA+%2B+A%26B&sourcePage=%2Fsupport&need="]) {
+  const legacy = new URL(`/equivalents${query}`, baseUrl);
+  const response = await fetchReadOnly(legacy, { redirect: "manual" });
+  const location = response.headers.get("location");
+  const target = location ? new URL(location, legacy) : null;
+  if (![307, 308].includes(response.status) || target?.origin !== legacy.origin || target.pathname !== "/equivalent-finder"
+    || JSON.stringify([...target.searchParams]) !== JSON.stringify([...legacy.searchParams])) {
+    failures.push(`${legacy.pathname}${query}: expected same-origin equivalent-finder redirect with unchanged parameters, got ${response.status} ${location}`);
+  } else {
+    console.log(`${legacy.pathname}${query}: ${response.status} -> ${location}`);
+  }
 }
 
 const rfqRouteSource = await readRequiredProjectFile("src/app/api/rfq/route.ts");

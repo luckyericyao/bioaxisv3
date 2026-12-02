@@ -1232,6 +1232,24 @@ try {
     }
     assert.equal(submissions.length, 0);
   });
+  await scenario("44-legacy-equivalent-bookmark-keeps-request-context", null, async (page, submissions) => {
+    const q = "filtered pipette tips";
+    const supplier = "QA Supplier A+B & Co.";
+    const sourcePage = "/support";
+    const legacy = new URL(`/equivalents?${new URLSearchParams({ q, supplier, sourcePage })}`, baseUrl);
+    await page.goto(legacy.href, { waitUntil: "networkidle" });
+    const destination = new URL(page.url());
+    assert.equal(destination.pathname, "/equivalent-finder");
+    assert.deepEqual([...destination.searchParams], [...legacy.searchParams]);
+    await page.getByText("Start review", { exact: true }).click();
+    assert.equal(await page.locator("#sourcing-product-input").inputValue(), `${supplier} ${q}`);
+    assert.equal(await page.locator("#sourcing-supplier").inputValue(), supplier);
+    await page.getByRole("link", { name: "Request sample first", exact: true }).click();
+    await page.waitForURL((url) => url.pathname === "/request-quote" && url.searchParams.get("requestType") === "sample");
+    assert.equal(new URL(page.url()).searchParams.get("sourcePage"), sourcePage);
+    assert.equal(await page.locator("#sourcing-supplier").inputValue(), supplier);
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);
