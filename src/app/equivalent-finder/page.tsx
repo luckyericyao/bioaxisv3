@@ -108,8 +108,15 @@ function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function guideSource(path: string | undefined) {
-  const slug = path?.match(/^\/resources\/([a-z0-9-]+)$/)?.[1];
+const reviewEntryPages = new Set([
+  "/about", "/applications", "/quality", "/supplier-qualification", "/suppliers", "/support", "/trust-center"
+]);
+
+function knownReviewSource(path: string | undefined) {
+  if (!path) return undefined;
+  const entryPage = path.startsWith("/") ? path : `/${path}`;
+  if (reviewEntryPages.has(entryPage)) return entryPage;
+  const slug = path.match(/^\/resources\/([a-z0-9-]+)$/)?.[1];
   return slug && getResourceArticleBySlug(slug) ? path : undefined;
 }
 
@@ -170,7 +177,8 @@ export default async function EquivalentFinderPage({ searchParams }: EquivalentF
   const initialQuery = catalogReference || first(params?.query) || first(params?.q) || target?.context.productName || freeTextProduct || "";
   const initialSupplier = first(params?.supplier) ?? "";
   const initialNeed = first(params?.need) ?? "";
-  const sourcePage = target?.productUrl ?? guideSource(first(params?.sourcePage))
+  const entrySource = knownReviewSource(first(params?.sourcePage));
+  const sourcePage = target?.productUrl ?? entrySource
     ?? (initialQuery ? `/equivalent-finder?query=${encodeURIComponent(initialQuery)}` : "/equivalent-finder");
   const requestParams = new URLSearchParams({ requestType: "equivalent", sourcePage });
   if (target) {
@@ -211,6 +219,7 @@ export default async function EquivalentFinderPage({ searchParams }: EquivalentF
               sourcePage,
               product: target?.context.productName ?? initialQuery,
               productContext: target?.context,
+              contextLocked: Boolean(entrySource),
               title: "Send the current product.",
               defaultMessage,
               initialDetails: { currentSupplier: initialSupplier, catalogNumber: catalogReference },

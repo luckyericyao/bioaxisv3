@@ -1198,6 +1198,40 @@ try {
     assert.ok((await card.locator("dd").allTextContents()).includes(guide));
     assert.equal(submissions.length, 0);
   });
+  await scenario("43-equivalent-review-keeps-known-service-entry-without-inventing-a-product", null, async (page, submissions) => {
+    for (const source of ["/support", "/quality", "/supplier-qualification"]) {
+      await page.goto(new URL(source, baseUrl).href, { waitUntil: "networkidle" });
+      const review = page.locator('a[href^="/equivalent-finder?"][href*="sourcePage="]').first();
+      await review.click();
+      await page.waitForURL((url) => url.pathname === "/equivalent-finder");
+      await page.getByText("Start review", { exact: true }).click();
+      const input = page.locator("#sourcing-product-input");
+      assert.equal(await input.inputValue(), "");
+      assert.equal(await input.evaluate((field) => field.required), true);
+      const card = page.locator("[data-product-context-summary]");
+      await card.getByText("More context", { exact: true }).click();
+      assert.ok((await card.locator("dd").allTextContents()).includes(source));
+
+      const fullReview = new URL(await page.getByRole("link", { name: "Open request form", exact: true }).getAttribute("href"), baseUrl);
+      assert.equal(fullReview.searchParams.get("sourcePage"), source);
+      const sample = page.getByRole("link", { name: "Request sample first", exact: true });
+      await sample.click();
+      await page.waitForURL((url) => url.pathname === "/request-quote" && url.searchParams.get("requestType") === "sample");
+      const params = new URL(page.url()).searchParams;
+      assert.equal(params.get("sourcePage"), source);
+      assert.equal(params.has("query"), false);
+      assert.equal(params.has("catalogNumber"), false);
+      assert.equal(await input.evaluate((field) => field.required), true);
+    }
+    for (const invalid of ["https://example.test/support", "/support/unlisted"]) {
+      const url = new URL("/equivalent-finder", baseUrl);
+      url.searchParams.set("sourcePage", invalid);
+      await page.goto(url.href, { waitUntil: "networkidle" });
+      const sample = new URL(await page.getByRole("link", { name: "Request sample first", exact: true }).getAttribute("href"), baseUrl);
+      assert.equal(sample.searchParams.get("sourcePage"), "/equivalent-finder");
+    }
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);
