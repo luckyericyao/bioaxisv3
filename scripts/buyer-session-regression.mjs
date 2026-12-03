@@ -1382,6 +1382,29 @@ try {
     assert.equal(await input.inputValue(), brief);
     assert.equal(submissions.length, 0);
   });
+  await scenario("49-sourcing-configuration-returns-to-the-same-filters", null, async (page, submissions) => {
+    const filters = { view: "configurations", q: "filtered", segment: "liquid-handling", category: "pipette-tips", volume: "200 µL", barrier: "Filtered", includeUnconfirmed: "1" };
+    const browserUrl = new URL(`/products?${new URLSearchParams(filters)}`, baseUrl);
+    await page.goto(browserUrl.href, { waitUntil: "networkidle" });
+    const name = "Filtered 200 µL Pipette Tips";
+    const row = page.locator("[data-sourcing-target]").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    const before = await page.locator("[data-sourcing-target] h2").allTextContents();
+    await row.getByRole("link", { name: "Configure request", exact: true }).click();
+    await page.waitForURL((url) => url.pathname === productPath);
+    const back = page.getByRole("link", { name: "Back to filtered targets", exact: true });
+    assert.deepEqual(Object.fromEntries(new URL(await back.getAttribute("href"), baseUrl).searchParams), filters);
+    await back.click();
+    await page.waitForURL((url) => url.pathname === "/products" && url.searchParams.get("view") === "configurations");
+    assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), filters);
+    assert.deepEqual(await page.locator("[data-sourcing-target] h2").allTextContents(), before);
+    assert.equal(await page.locator('input[name="q"]').inputValue(), "filtered");
+    assert.equal(await page.locator('select[name="volume"]').inputValue(), "200 µL");
+    assert.ok(await page.locator('input[name="includeUnconfirmed"]').isChecked());
+
+    await page.goto(new URL(productPath, baseUrl).href, { waitUntil: "networkidle" });
+    assert.equal(await back.count(), 0);
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);

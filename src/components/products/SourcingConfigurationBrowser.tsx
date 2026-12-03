@@ -26,19 +26,20 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
   const noResultRequest = new URLSearchParams({ requestType: "quote", sourcePage: `/products?${sourceParams}`, productList: brief || "Help define a consumables sourcing configuration" });
   if (filters.segment) noResultRequest.set("segment", filters.segment);
   if (filters.category) noResultRequest.set("category", filters.category);
-  const filteredHref = (row: SourcingConfiguration, destination: string) => {
+  const filteredHref = (destination: string) => {
     const url = new URL(destination, "https://bioaxis.local");
     if (brief) url.searchParams.set("productList", brief);
     if (filters.q) url.searchParams.set("q", filters.q);
+    if (url.pathname.startsWith("/products/")) url.searchParams.set("configurationFilters", sourceParams.toString());
     return `${url.pathname}${url.search}`;
   };
   const renderRow = (row: SourcingConfiguration & { needsConfirmation: boolean }) => <article key={row.href} className="border-b border-bioaxis-line py-6" data-sourcing-target="true">
     <div className="flex flex-wrap items-center gap-3 text-sm text-bioaxis-muted"><span>Sourcing target</span>{row.needsConfirmation ? <span>Selected fields need confirmation</span> : null}</div>
-    <h2 className="mt-2"><Link href={filteredHref(row, row.href)} className="hover:text-bioaxis-accent">{row.title}</Link></h2>
+    <h2 className="mt-2"><Link href={filteredHref(row.href)} className="hover:text-bioaxis-accent">{row.title}</Link></h2>
     <p className="helper-text mt-2 text-bioaxis-muted">{row.segmentTitle} / {row.categoryTitle} / {row.familyTitle}</p>
     <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">{row.fields.slice(0, 4).map((field) => <div key={field.key} className="flex gap-2"><dt className="font-medium">{field.label}:</dt><dd>{field.status === "target" ? `${field.value} · Target` : "To confirm"}</dd></div>)}</dl>
-    <div className="mt-5 flex flex-wrap items-center gap-5"><Link href={filteredHref(row, row.href)} className="action-primary">Configure request<ArrowRight aria-hidden="true" size={16} /></Link>
-      <Link href={filteredHref(row, buildRequestHref({ segment: row.segment, category: row.category, family: row.family, product: row.product, sourcePage: row.href }))} className="inline-flex min-h-11 items-center text-sm font-medium text-bioaxis-accent underline underline-offset-4">Request a quote</Link></div>
+    <div className="mt-5 flex flex-wrap items-center gap-5"><Link href={filteredHref(row.href)} className="action-primary">Configure request<ArrowRight aria-hidden="true" size={16} /></Link>
+      <Link href={filteredHref(buildRequestHref({ segment: row.segment, category: row.category, family: row.family, product: row.product, sourcePage: row.href }))} className="inline-flex min-h-11 items-center text-sm font-medium text-bioaxis-accent underline underline-offset-4">Request a quote</Link></div>
   </article>;
   return <section className="page-container section-space" data-sourcing-target-browser="true">
     <Link href="/products" className="inline-flex min-h-11 items-center text-sm font-medium text-bioaxis-accent">Back to all product lines</Link>

@@ -1,6 +1,7 @@
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { sourcingSpecifications } from "@/lib/sourcingSpecifications";
+import { SourcingConfigurationReturnLink } from "./SourcingConfigurationReturnLink";
 
 type Props = {
   title: string;
@@ -31,6 +32,7 @@ export function SourcingConfigurationOverview({ title, description, specificatio
       </table>
       <p role="note" className="helper-text my-3 hidden text-bioaxis-muted sm:block">Supplier details confirmed per request.</p>
       {children}
+      <Suspense fallback={null}><SourcingConfigurationReturnLink /></Suspense>
     </div>
   </section>;
 }
