@@ -1144,6 +1144,26 @@ try {
     await disclosure.getByRole("link", { name: "Open request form", exact: true }).click();
     await noScriptSearch.waitForURL((url) => url.pathname === "/request-quote" && url.searchParams.get("requestType") === "equivalent");
     check((await noScriptSearch.locator("#sourcing-product-input").inputValue()).includes("AB-430641"), "native sourcing fallback must carry the original equivalent reference");
+
+    for (const [query, name, requirement] of [
+      ["segment=liquid-handling&category=pipette-tips&volume=200+%C2%B5L&barrier=Filtered", "Filtered 200 µL Pipette Tips", "Requested volume: 200 µL"],
+      ["q=DMEM", "DMEM High Glucose", "Product or reference: DMEM"]
+    ]) {
+      await openRoute(noScriptSearch, `/products?view=configurations&${query}`);
+      const row = noScriptSearch.locator("[data-sourcing-target]").filter({ has: noScriptSearch.getByRole("heading", { name, exact: true }) });
+      const equivalent = row.getByRole("link", { name: "Review equivalent", exact: true });
+      const entry = new URL(await equivalent.getAttribute("href"), baseUrl);
+      const brief = entry.searchParams.get("productList");
+      check(brief?.split("\n").includes(requirement), `${name}: rendered equivalent link must carry the filter brief without JavaScript`);
+      await equivalent.click();
+      await noScriptSearch.waitForURL((url) => url.pathname === "/equivalent-finder");
+      await disclosure.locator("summary").press("Enter");
+      await disclosure.getByRole("link", { name: "Open request form", exact: true }).click();
+      await noScriptSearch.waitForURL((url) => url.pathname === "/request-quote" && url.searchParams.get("requestType") === "equivalent");
+      check(await noScriptSearch.locator("#sourcing-product-input").inputValue() === brief, `${name}: request form must preserve the exact brief without JavaScript`);
+      check(await noScriptSearch.locator("[data-product-context-summary]").getByText(name, { exact: true }).first().isVisible(), `${name}: request form must keep the selected target`);
+      check(new URL(noScriptSearch.url()).searchParams.get("sourcePage") === entry.searchParams.get("sourcePage"), `${name}: request form must keep the product source`);
+    }
   } finally {
     await noScriptSearch.close();
   }

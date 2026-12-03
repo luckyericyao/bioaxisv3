@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SourcingIntakeDisclosure } from "@/components/forms/SourcingIntakeDisclosure";
 import { PageHero } from "@/components/ui/PageHero";
+import { getProductBySlug as getCatalogProductBySlug, productCatalogHref } from "@/data/productCatalog";
 import { getProductItemBySlug, getProductItemHref } from "@/data/productItems";
 import { buildRequestHref, getFamilyBySlug } from "@/data/productTaxonomy";
 import { getResourceArticleBySlug } from "@/data/resourceArticles";
@@ -126,6 +127,20 @@ function resolveReviewTarget({ segment, subcategory, family, product }: ProductP
   if (!segment || !subcategory || !family) return null;
   const itemMatch = product ? getProductItemBySlug(segment, subcategory, family, product) : null;
   const match = product ? itemMatch : getFamilyBySlug(segment, subcategory, family);
+  if (product && !match) {
+    const catalog = getCatalogProductBySlug(segment, subcategory, family, product);
+    if (!catalog) return null;
+    const productUrl = productCatalogHref(catalog.segment.slug, catalog.category.slug, catalog.family.slug, catalog.product.slug);
+    const context: BioAxisProductContext = {
+      productName: catalog.product.name,
+      productFamily: catalog.family.name,
+      productCategory: catalog.category.name,
+      productSegment: catalog.segment.name,
+      productUrl,
+      relevantSpecs: Object.entries(catalog.product.specs).slice(0, 8).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") : value}`)
+    };
+    return { productUrl, context };
+  }
   if (!match) return null;
 
   const item = itemMatch?.productItem;

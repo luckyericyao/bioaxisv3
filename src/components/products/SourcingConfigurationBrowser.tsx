@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { productTaxonomy } from "@/data/productTaxonomy";
-import { buildRequestHref } from "@/lib/productRequestHref";
+import { buildEquivalentFinderHref, buildRequestHref } from "@/lib/productRequestHref";
 import { filterSourcingConfigurations, getSourcingConfigurations, sourcingFilterBrief, type SourcingTargetFilters, type SourcingConfiguration } from "@/lib/server/sourcingConfigurations";
 import { SourcingFiltersDisclosure } from "./SourcingFiltersDisclosure";
 import { SourcingScopeFields } from "./SourcingScopeFields";
@@ -39,7 +39,8 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
     <p className="helper-text mt-2 text-bioaxis-muted">{row.segmentTitle} / {row.categoryTitle} / {row.familyTitle}</p>
     <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">{row.fields.slice(0, 4).map((field) => <div key={field.key} className="flex gap-2"><dt className="font-medium">{field.label}:</dt><dd>{field.status === "target" ? `${field.value} · Target` : "To confirm"}</dd></div>)}</dl>
     <div className="mt-5 flex flex-wrap items-center gap-5"><Link href={filteredHref(row.href)} className="action-primary">Configure request<ArrowRight aria-hidden="true" size={16} /></Link>
-      <Link href={filteredHref(buildRequestHref({ segment: row.segment, category: row.category, family: row.family, product: row.product, sourcePage: row.href }))} className="inline-flex min-h-11 items-center text-sm font-medium text-bioaxis-accent underline underline-offset-4">Request a quote</Link></div>
+      <Link href={filteredHref(buildRequestHref({ segment: row.segment, category: row.category, family: row.family, product: row.product, sourcePage: row.href }))} className="inline-flex min-h-11 items-center text-sm font-medium text-bioaxis-accent underline underline-offset-4">Request a quote</Link>
+      {brief ? <Link href={filteredHref(buildEquivalentFinderHref({ segment: row.segment, category: row.category, family: row.family, product: row.product, sourcePage: row.href }))} className="inline-flex min-h-11 items-center text-sm font-medium text-bioaxis-accent underline underline-offset-4">Review equivalent</Link> : null}</div>
   </article>;
   return <section className="page-container section-space" data-sourcing-target-browser="true">
     <Link href="/products" className="inline-flex min-h-11 items-center text-sm font-medium text-bioaxis-accent">Back to all product lines</Link>
