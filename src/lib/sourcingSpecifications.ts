@@ -12,6 +12,10 @@ const fieldLabels: Record<string, string> = {
 };
 const priority = ["nominal volume", "volume", "format", "membrane", "pore size", "filter barrier", "sterility", "packaging", "surface", "material"];
 
+export function isExplicitPackagingFormat(value: string) {
+  return /^(?:racked|reload|bulk)$/i.test(value.trim());
+}
+
 function requirementLabel(label: string) {
   if (label.length <= 28) return label;
   if (/material|resin|polymer/i.test(label)) return "Material";
@@ -38,8 +42,9 @@ export function sourcingSpecifications(input: readonly string[] | Record<string,
   return entries.filter(([label]) => label).map(([label, rawValue]) => {
     const key = label.toLowerCase().replace(/\s+/g, " ");
     const barrierTarget = key === "filter barrier" && /^filtered or aerosol barrier$/i.test(rawValue);
+    const rackTarget = key === "rack format" && isExplicitPackagingFormat(rawValue);
     const value = barrierTarget ? "Filtered" : rawValue;
-    const specific = Boolean(value) && (barrierTarget || (
+    const specific = Boolean(value) && (barrierTarget || rackTarget || (
       Object.hasOwn(fieldLabels, key)
       && !multipleOptions.has(key)
       && !/\b(?:or|options?|review(?:ed)?|required|request(?:ed)?|relevant|dependent|compatibility|confirm(?:ed|ation)?|where|available|select(?:ed)?|varies)\b|[|/]/i.test(value)

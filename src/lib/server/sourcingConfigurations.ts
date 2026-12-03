@@ -1,6 +1,6 @@
 import { getIndexableProductItemPaths, getProductItemBySlug, getProductItemHref } from "@/data/productItems";
 import { getAllCatalogProductPaths, getProductBySlug, productCatalogHref } from "@/data/productCatalog";
-import { sourcingSpecifications, type SourcingSpecification } from "@/lib/sourcingSpecifications";
+import { isExplicitPackagingFormat, sourcingSpecifications, type SourcingSpecification } from "@/lib/sourcingSpecifications";
 
 export type SourcingConfiguration = {
   title: string;
@@ -53,6 +53,16 @@ const normalize = (value: string) => value.toLowerCase().replace(/[µμ]/g, "u")
 const normalizeVolume = (value: string) => normalize(value).replace(/^(\d+(?:\.\d+)?)\s*(nl|ul|ml|l)$/, "$1 $2");
 const keys = { volume: ["nominal volume", "volume", "capacity"], barrier: ["filter barrier", "filter option"], sterility: ["sterility"], packaging: ["packaging", "rack format"] };
 
+function filterField(fields: SourcingSpecification[], name: keyof typeof keys) {
+  const candidates = fields.filter((field) => keys[name].includes(field.key));
+  if (name !== "packaging") return candidates[0];
+
+  // Some catalog configurations state packaging in their exact Format field.
+  return candidates.find((field) => field.status === "target")
+    ?? fields.find((field) => field.key === "format" && field.status === "target" && isExplicitPackagingFormat(field.value))
+    ?? candidates[0];
+}
+
 export function filterSourcingConfigurations(rows: SourcingConfiguration[], filters: SourcingTargetFilters) {
   return rows.flatMap((row) => {
     if (filters.segment && row.segment !== filters.segment) return [];
@@ -63,7 +73,7 @@ export function filterSourcingConfigurations(rows: SourcingConfiguration[], filt
     for (const name of Object.keys(keys) as Array<keyof typeof keys>) {
       const wanted = filters[name];
       if (!wanted) continue;
-      const field = row.fields.find((item) => keys[name].includes(item.key));
+      const field = filterField(row.fields, name);
       if (!field || field.status !== "target") {
         if (!filters.includeUnconfirmed) return [];
         needsConfirmation = true;

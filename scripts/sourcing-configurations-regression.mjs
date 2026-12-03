@@ -52,6 +52,16 @@ try {
   assert.deepEqual(filterSourcingConfigurations(real, { volume: "200ul", barrier: "Filtered" }), selected);
   assert.deepEqual(filterSourcingConfigurations(real, { volume: "200 μL", barrier: "Filtered" }), selected);
   assert.deepEqual(filterSourcingConfigurations(real, { volume: "300 µL" }), []);
+  const racked = filterSourcingConfigurations(real, { packaging: "Racked" });
+  assert.deepEqual(racked.map((row) => row.title), ["Sterile Filtered Universal Pipette Tips"]);
+  assert.equal(racked[0].needsConfirmation, false, "Racked is an explicit configuration target, not a supplier confirmation");
+  const packageConflict = { ...fixture("explicit-bulk", "Sterile"), fields: sourcingSpecifications({ Packaging: "Bulk", Format: "Racked" }) };
+  const alternateRackConflict = { ...fixture("explicit-reload", "Sterile"), fields: sourcingSpecifications({ Packaging: "To confirm", "Rack format": "Reload", Format: "Racked" }) };
+  const ambiguousFormat = { ...fixture("ambiguous", "Sterile"), fields: sourcingSpecifications({ Format: "Racked or bulk" }) };
+  const liquidFormat = { ...fixture("not-packaging", "Sterile"), fields: sourcingSpecifications({ Format: "Liquid" }) };
+  assert.deepEqual(filterSourcingConfigurations([packageConflict, alternateRackConflict, ambiguousFormat, liquidFormat], { packaging: "Racked" }), []);
+  assert.deepEqual(filterSourcingConfigurations([packageConflict], { packaging: "Bulk" }).map((row) => row.title), ["explicit-bulk"]);
+  assert.ok(filterSourcingConfigurations([ambiguousFormat], { packaging: "Racked", includeUnconfirmed: true })[0].needsConfirmation);
   const brief = sourcingFilterBrief({ q: "tip reference", volume: "200 µL", sterility: "Sterile" });
   assert.match(brief, /Requested volume: 200 µL/);
   assert.match(brief, /Requested sterility: Sterile/);
