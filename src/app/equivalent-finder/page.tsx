@@ -177,6 +177,7 @@ export default async function EquivalentFinderPage({ searchParams }: EquivalentF
   const initialQuery = catalogReference || first(params?.query) || first(params?.q) || target?.context.productName || freeTextProduct || "";
   const initialSupplier = first(params?.supplier) ?? "";
   const initialNeed = first(params?.need) ?? "";
+  const configurationBrief = target ? first(params?.productList)?.trim() : undefined;
   const entrySource = knownReviewSource(first(params?.sourcePage));
   const sourcePage = target?.productUrl ?? entrySource
     ?? (initialQuery ? `/equivalent-finder?query=${encodeURIComponent(initialQuery)}` : "/equivalent-finder");
@@ -190,10 +191,11 @@ export default async function EquivalentFinderPage({ searchParams }: EquivalentF
   if (catalogReference) requestParams.set("catalogNumber", catalogReference);
   if (initialSupplier) requestParams.set("supplier", initialSupplier);
   if (initialNeed) requestParams.set("need", initialNeed);
+  if (configurationBrief) requestParams.set("productList", configurationBrief);
   const sampleParams = new URLSearchParams(requestParams);
   sampleParams.set("requestType", "sample");
   sampleParams.set("type", "sample");
-  const defaultMessage = defaultEquivalentMessage({
+  const defaultMessage = configurationBrief || defaultEquivalentMessage({
     query: initialQuery,
     supplier: initialSupplier,
     need: initialNeed

@@ -1351,6 +1351,37 @@ try {
     assert.ok(await page.locator('[data-search-result-card="true"]').first().isVisible());
     assert.equal(submissions.length, 0);
   });
+  await scenario("48-filtered-configuration-keeps-requirements-through-equivalent-review", null, async (page, submissions) => {
+    const browserUrl = new URL("/products?view=configurations&segment=liquid-handling&category=pipette-tips&volume=200+%C2%B5L&barrier=Filtered", baseUrl);
+    await page.goto(browserUrl.href, { waitUntil: "networkidle" });
+    const name = "Filtered 200 µL Pipette Tips";
+    const row = page.locator("[data-sourcing-target]").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    const configure = row.getByRole("link", { name: "Configure request", exact: true });
+    const brief = new URL(await configure.getAttribute("href"), baseUrl).searchParams.get("productList");
+    assert.ok(brief.split("\n").includes("Requested volume: 200 µL"));
+    assert.ok(brief.split("\n").includes("Requested barrier: Filtered"));
+    await configure.click();
+    await page.waitForURL((url) => url.pathname === productPath);
+    await page.getByText("Compare this target with a current supplier", { exact: true }).click();
+    await page.getByRole("link", { name: "Compare equivalent path", exact: true }).click();
+    await page.waitForURL((url) => url.pathname === "/equivalent-finder");
+    await page.getByText("Start review", { exact: true }).click();
+    const input = page.locator("#sourcing-product-input");
+    assert.equal(await input.inputValue(), brief);
+    assert.ok(await page.locator("[data-product-context-summary]").getByText(name, { exact: true }).first().isVisible());
+    const review = page.getByRole("link", { name: "Open request form", exact: true });
+    const sample = page.getByRole("link", { name: "Request sample first", exact: true });
+    for (const link of [review, sample]) {
+      const params = new URL(await link.getAttribute("href"), baseUrl).searchParams;
+      assert.equal(params.get("productList"), brief);
+      assert.equal(params.get("sourcePage"), productPath);
+      assert.equal(params.has("catalogNumber"), false);
+    }
+    await sample.click();
+    await page.waitForURL((url) => url.pathname === "/request-quote" && url.searchParams.get("requestType") === "sample");
+    assert.equal(await input.inputValue(), brief);
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);
