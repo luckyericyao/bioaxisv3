@@ -1174,6 +1174,19 @@ try {
     await noScriptSearch.getByRole("link", { name: "Send this requirement", exact: true }).click();
     await noScriptSearch.waitForURL((url) => url.pathname === "/request-quote");
     check((await noScriptSearch.locator("#sourcing-product-input").inputValue()).includes("Requested volume: 300 µL"), "native RFQ must preserve the typed volume");
+
+    await openRoute(noScriptSearch, "/products?view=configurations&segment=liquid-handling&category=pipette-tips&includeUnconfirmed=1");
+    await noScriptSearch.getByText("Filter sourcing targets", { exact: true }).press("Enter");
+    await filterForm.locator('select[name="segment"]').selectOption("cell-culture");
+    await filterForm.getByRole("button", { name: "Apply filters", exact: true }).press("Enter");
+    await noScriptSearch.waitForURL((url) => url.searchParams.get("segment") === "cell-culture" && !url.searchParams.get("category"));
+    check(new URL(noScriptSearch.url()).searchParams.get("includeUnconfirmed") === "1", "changing a native product line must keep independent filters");
+    check(await noScriptSearch.getByRole("heading", { name: "DMEM High Glucose", exact: true }).isVisible(), "the stale category must not hide the new line's configurations");
+    await openRoute(noScriptSearch, "/products?view=configurations&segment=cell-culture&category=pipette-tips&includeUnconfirmed=1");
+    check(new URL(noScriptSearch.url()).searchParams.get("category") === null, "an explicitly stale category must be removed from the committed URL");
+    await openRoute(noScriptSearch, "/products?view=configurations&segment=cell-culture&category=cell-culture-media-buffers");
+    check(new URL(noScriptSearch.url()).searchParams.get("category") === "cell-culture-media-buffers", "valid supplemental category links must not be broadened");
+    check(await noScriptSearch.getByRole("heading", { name: "DMEM High Glucose", exact: true }).isVisible(), "the supplemental category must still return its target");
   } finally {
     await noScriptSearch.close();
   }

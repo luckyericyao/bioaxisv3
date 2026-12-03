@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { productTaxonomy } from "@/data/productTaxonomy";
 import { buildEquivalentFinderHref, buildRequestHref } from "@/lib/productRequestHref";
@@ -18,12 +19,23 @@ function uniqueOptions(values: readonly string[]) {
 
 export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTargetFilters }) {
   const rows = getSourcingConfigurations();
-  const results = filterSourcingConfigurations(rows, filters);
-  const brief = sourcingFilterBrief(filters);
-  const valuesFor = (key: string[]) => [...new Set(rows.flatMap((row) => row.fields.filter((field) => key.includes(field.key) && field.status === "target").map((field) => field.value)))].sort();
   const sourceParams = new URLSearchParams({ view: "configurations" });
   for (const [key, value] of Object.entries(filters)) if (value) sourceParams.set(key, typeof value === "boolean" ? "1" : value);
   const selectedLine = productTaxonomy.find((segment) => segment.slug === filters.segment);
+  if (selectedLine && filters.category) {
+    const containsCategory = selectedLine.subcategories.some((category) => category.slug === filters.category)
+      || rows.some((row) => row.segment === selectedLine.slug && row.category === filters.category);
+    const belongsToAnotherLine = productTaxonomy.some((line) => line.slug !== selectedLine.slug && line.subcategories.some((category) => category.slug === filters.category))
+      || rows.some((row) => row.segment !== selectedLine.slug && row.category === filters.category);
+    if (!containsCategory && belongsToAnotherLine) {
+      // Native GET submission can retain the previous line's category without JavaScript.
+      sourceParams.delete("category");
+      redirect(`/products?${sourceParams}`);
+    }
+  }
+  const results = filterSourcingConfigurations(rows, filters);
+  const brief = sourcingFilterBrief(filters);
+  const valuesFor = (key: string[]) => [...new Set(rows.flatMap((row) => row.fields.filter((field) => key.includes(field.key) && field.status === "target").map((field) => field.value)))].sort();
   const selectedCategory = (selectedLine ? selectedLine.subcategories : productTaxonomy.flatMap((segment) => segment.subcategories))
     .find((category) => category.slug === filters.category);
   const activeFilters = [
