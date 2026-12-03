@@ -50,6 +50,7 @@ export function getSourcingConfigurations(): SourcingConfiguration[] {
 }
 
 const normalize = (value: string) => value.toLowerCase().replace(/[µμ]/g, "u").replace(/\s+/g, " ").trim();
+const normalizeVolume = (value: string) => normalize(value).replace(/^(\d+(?:\.\d+)?)\s*(nl|ul|ml|l)$/, "$1 $2");
 const keys = { volume: ["nominal volume", "volume", "capacity"], barrier: ["filter barrier", "filter option"], sterility: ["sterility"], packaging: ["packaging", "rack format"] };
 
 export function filterSourcingConfigurations(rows: SourcingConfiguration[], filters: SourcingTargetFilters) {
@@ -66,7 +67,10 @@ export function filterSourcingConfigurations(rows: SourcingConfiguration[], filt
       if (!field || field.status !== "target") {
         if (!filters.includeUnconfirmed) return [];
         needsConfirmation = true;
-      } else if (normalize(field.value) !== normalize(wanted)) return [];
+      } else {
+        const normalizeValue = name === "volume" ? normalizeVolume : normalize;
+        if (normalizeValue(field.value) !== normalizeValue(wanted)) return [];
+      }
     }
     return [{ ...row, needsConfirmation }];
   }).sort((a, b) => Number(a.needsConfirmation) - Number(b.needsConfirmation));

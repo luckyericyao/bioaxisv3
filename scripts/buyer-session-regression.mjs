@@ -52,7 +52,7 @@ async function checkConfirmation(page) {
 
 async function waitForFilters(page, values, targetCount) {
   await page.waitForFunction(({ values, targetCount }) =>
-    Object.entries(values).every(([name, value]) => document.querySelector(`select[name="${name}"]`)?.value === value)
+    Object.entries(values).every(([name, value]) => document.querySelector(`form[aria-label="Filter sourcing targets"] [name="${name}"]`)?.value === value)
     && document.querySelectorAll('[data-sourcing-target="true"]').length === targetCount,
   { values, targetCount });
 }
@@ -1407,7 +1407,7 @@ try {
     assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), filters);
     assert.deepEqual(await page.locator("[data-sourcing-target] h2").allTextContents(), before);
     assert.equal(await page.locator('input[name="q"]').inputValue(), "filtered");
-    assert.equal(await page.locator('select[name="volume"]').inputValue(), "200 µL");
+    assert.equal(await page.getByLabel("Volume target", { exact: true }).inputValue(), "200 µL");
     assert.ok(await page.locator('input[name="includeUnconfirmed"]').isChecked());
 
     await page.goto(new URL(productPath, baseUrl).href, { waitUntil: "networkidle" });

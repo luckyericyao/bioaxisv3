@@ -1164,6 +1164,16 @@ try {
       check(await noScriptSearch.locator("[data-product-context-summary]").getByText(name, { exact: true }).first().isVisible(), `${name}: request form must keep the selected target`);
       check(new URL(noScriptSearch.url()).searchParams.get("sourcePage") === entry.searchParams.get("sourcePage"), `${name}: request form must keep the product source`);
     }
+    await openRoute(noScriptSearch, "/products?view=configurations");
+    await noScriptSearch.getByText("Filter sourcing targets", { exact: true }).press("Enter");
+    const filterForm = noScriptSearch.getByRole("form", { name: "Filter sourcing targets" });
+    await filterForm.getByLabel("Volume target", { exact: true }).fill("300 µL");
+    await filterForm.getByRole("button", { name: "Apply filters", exact: true }).click();
+    await noScriptSearch.waitForURL((url) => url.searchParams.get("volume") === "300 µL");
+    check(await noScriptSearch.getByRole("heading", { name: "No exact target matches these filters." }).isVisible(), "custom volume must give a truthful no-match state without JavaScript");
+    await noScriptSearch.getByRole("link", { name: "Send this requirement", exact: true }).click();
+    await noScriptSearch.waitForURL((url) => url.pathname === "/request-quote");
+    check((await noScriptSearch.locator("#sourcing-product-input").inputValue()).includes("Requested volume: 300 µL"), "native RFQ must preserve the typed volume");
   } finally {
     await noScriptSearch.close();
   }

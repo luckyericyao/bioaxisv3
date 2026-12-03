@@ -49,6 +49,9 @@ try {
   const selected = filterSourcingConfigurations(real, { volume: "200 uL", barrier: "Filtered" });
   assert.ok(selected.some((row) => /filtered-200ul-pipette-tips$/.test(row.href)));
   assert.ok(selected.every((row) => row.fields.some((field) => field.status === "target" && field.value === "200 µL")));
+  assert.deepEqual(filterSourcingConfigurations(real, { volume: "200ul", barrier: "Filtered" }), selected);
+  assert.deepEqual(filterSourcingConfigurations(real, { volume: "200 μL", barrier: "Filtered" }), selected);
+  assert.deepEqual(filterSourcingConfigurations(real, { volume: "300 µL" }), []);
   const brief = sourcingFilterBrief({ q: "tip reference", volume: "200 µL", sterility: "Sterile" });
   assert.match(brief, /Requested volume: 200 µL/);
   assert.match(brief, /Requested sterility: Sterile/);
