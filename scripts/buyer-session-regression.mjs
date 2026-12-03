@@ -138,7 +138,14 @@ try {
   });
   await scenario("06-clear-and-history-filters", null, async (page) => {
     await page.goto(new URL("/products?view=configurations&segment=liquid-handling&category=pipette-tips&volume=200+%C2%B5L", baseUrl).toString(), { waitUntil: "networkidle" });
-    await page.getByText("Filter sourcing targets", { exact: true }).click();
+    const form = page.getByRole("form", { name: "Filter sourcing targets" });
+    const applied = page.getByRole("list", { name: "Applied filters", exact: true });
+    assert.equal(await form.isVisible(), false, "On mobile, applied state must be readable without opening the controls");
+    assert.deepEqual(await applied.getByRole("listitem").allTextContents(), ["Product line: Liquid Handling", "Category: Pipette Tips", "Volume: 200 µL"]);
+    const clear = page.getByRole("link", { name: "Clear filters", exact: true });
+    assert.ok(await clear.isVisible());
+    const firstTarget = await page.locator('[data-sourcing-target="true"]').first().boundingBox();
+    assert.ok(firstTarget && firstTarget.y < 844, "The applied filter summary must leave the first target in the mobile viewport");
     const scoped = { segment: "liquid-handling", category: "pipette-tips", volume: "200 µL" };
     const cleared = { segment: "", category: "", volume: "" };
     const scopedCount = await page.locator('[data-sourcing-target="true"]').count();
@@ -146,12 +153,14 @@ try {
     const totalCount = Number(countText.match(/(\d+) specific templates/)?.[1]);
     assert.ok(totalCount > scopedCount && scopedCount > 0, "The fixture must distinguish filtered and unfiltered results");
     await waitForFilters(page, scoped, scopedCount);
-    await page.getByRole("link", { name: "Clear filters", exact: true }).click();
+    await clear.click();
     await page.waitForURL((url) => url.searchParams.get("view") === "configurations" && !url.searchParams.has("segment"));
     await waitForFilters(page, cleared, totalCount);
+    assert.equal(await applied.count(), 0);
     await page.goBack({ waitUntil: "domcontentloaded" });
     await page.waitForURL((url) => url.searchParams.get("segment") === scoped.segment && url.searchParams.get("volume") === scoped.volume);
     await waitForFilters(page, scoped, scopedCount);
+    assert.match(await applied.innerText(), /Volume: 200 µL/);
     await page.goForward({ waitUntil: "domcontentloaded" });
     await page.waitForURL((url) => url.searchParams.get("view") === "configurations" && !url.searchParams.has("segment"));
     await waitForFilters(page, cleared, totalCount);

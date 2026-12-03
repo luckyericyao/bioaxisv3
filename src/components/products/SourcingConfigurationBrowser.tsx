@@ -23,6 +23,15 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
   const valuesFor = (key: string[]) => [...new Set(rows.flatMap((row) => row.fields.filter((field) => key.includes(field.key) && field.status === "target").map((field) => field.value)))].sort();
   const sourceParams = new URLSearchParams({ view: "configurations" });
   for (const [key, value] of Object.entries(filters)) if (value) sourceParams.set(key, typeof value === "boolean" ? "1" : value);
+  const selectedLine = productTaxonomy.find((segment) => segment.slug === filters.segment);
+  const selectedCategory = (selectedLine ? selectedLine.subcategories : productTaxonomy.flatMap((segment) => segment.subcategories))
+    .find((category) => category.slug === filters.category);
+  const activeFilters = [
+    ["Search", filters.q], ["Product line", selectedLine?.title ?? filters.segment],
+    ["Category", selectedCategory?.title ?? filters.category], ["Volume", filters.volume],
+    ["Barrier", filters.barrier], ["Sterility", filters.sterility], ["Packaging", filters.packaging],
+    ["Include", filters.includeUnconfirmed ? "Fields to confirm" : undefined]
+  ].filter(([, value]) => Boolean(value));
   const noResultRequest = new URLSearchParams({ requestType: "quote", sourcePage: `/products?${sourceParams}`, productList: brief || "Help define a consumables sourcing configuration" });
   if (filters.segment) noResultRequest.set("segment", filters.segment);
   if (filters.category) noResultRequest.set("category", filters.category);
@@ -54,9 +63,19 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
         {([{ name: "volume", label: "Volume target", keys: ["nominal volume", "volume"], requirements: [] }, { name: "barrier", label: "Barrier target", keys: ["filter barrier"], requirements: ["Filtered", "Non-filtered"] }, { name: "sterility", label: "Sterility target", keys: ["sterility"], requirements: ["Sterile", "Non-sterile"] }, { name: "packaging", label: "Packaging target", keys: ["packaging"], requirements: ["Racked", "Reload", "Bulk"] }] as const).map((filter) => <label key={filter.name} className="mt-5 block text-sm font-medium">{filter.label}<select name={filter.name} defaultValue={filters[filter.name] ?? ""} className="field-focus mt-2 block min-h-11 w-full border bg-white px-2"><option value="">Any / not specified</option>{uniqueOptions([...(filters[filter.name] ? [filters[filter.name]!] : []), ...filter.requirements, ...valuesFor([...filter.keys])]).map((value) => <option key={value} value={value}>{value}</option>)}</select></label>)}
         <p className="helper-text mt-4 text-bioaxis-muted">Filters describe your requirement, not confirmed supply.</p>
         <label className="mt-5 flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" name="includeUnconfirmed" value="1" defaultChecked={filters.includeUnconfirmed} className="mt-1" /><span>Also show targets whose selected fields need confirmation</span></label>
-        <button className="action-primary mt-5 w-full" type="submit">Apply filters</button><Link href="/products?view=configurations" className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-bioaxis-accent">Clear filters</Link>
+        <button className="action-primary mt-5 w-full" type="submit">Apply filters</button>
       </form></SourcingFiltersDisclosure>
-      <div><p role="status" className="text-bioaxis-muted">{results.length} matching sourcing {results.length === 1 ? "target" : "targets"}; {rows.length} specific templates in this view. These are not verified supplier SKUs.</p>
+      <div className="min-w-0">
+        {activeFilters.length ? <div className="mb-3 border-b border-bioaxis-line pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <p className="text-sm font-semibold text-bioaxis-text">Applied filters</p>
+            <Link href="/products?view=configurations" className="inline-flex min-h-11 items-center text-sm font-medium text-bioaxis-accent underline underline-offset-4">Clear filters</Link>
+          </div>
+          <ul aria-label="Applied filters" className="flex flex-wrap gap-1.5 text-xs text-bioaxis-steel">
+            {activeFilters.map(([label, value]) => <li key={label} className="max-w-full border border-bioaxis-line bg-bioaxis-panel px-2 py-1 [overflow-wrap:anywhere]"><span className="font-medium">{label}:</span>{" "}{value}</li>)}
+          </ul>
+        </div> : null}
+        <p role="status" className="text-bioaxis-muted">{results.length} matching sourcing {results.length === 1 ? "target" : "targets"}; {rows.length} specific templates in this view. These are not verified supplier SKUs.</p>
         {results.length ? <>{results.slice(0, 6).map(renderRow)}{results.length > 6 ? <details className="mt-6 border-t border-bioaxis-line"><summary className="min-h-11 cursor-pointer py-3 font-medium text-bioaxis-accent">Show {results.length - 6} more targets</summary>{results.slice(6).map(renderRow)}</details> : null}</> : <div className="py-10"><h2>No exact target matches these filters.</h2><p className="mt-4 max-w-xl text-bioaxis-muted">This does not establish supplier availability. Send the requirement for a sourcing review.</p><Link href={`/request-quote?${noResultRequest}`} className="action-primary mt-6">Send this requirement</Link></div>}
       </div>
     </div>
