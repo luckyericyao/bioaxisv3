@@ -52,6 +52,11 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
     }
   }
   const results = filterSourcingConfigurations(rows, filters);
+  const reviewableCount = !results.length && !filters.includeUnconfirmed
+    ? filterSourcingConfigurations(rows, { ...filters, includeUnconfirmed: true }).length
+    : 0;
+  const reviewParams = new URLSearchParams(sourceParams);
+  reviewParams.set("includeUnconfirmed", "1");
   const brief = sourcingFilterBrief(filters);
   const valuesFor = (key: string[]) => [...new Set(rows.flatMap((row) => row.fields.filter((field) => key.includes(field.key) && field.status === "target").map((field) => field.value)))].sort();
   const selectedCategory = (selectedLine ? selectedLine.categories : scopeOptions.flatMap((line) => line.categories))
@@ -110,7 +115,16 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
           </ul>
         </div> : null}
         <p role="status" className="text-bioaxis-muted">{results.length} matching sourcing {results.length === 1 ? "target" : "targets"}; {rows.length} specific templates in this view. These are not verified supplier SKUs.</p>
-        {results.length ? <>{results.slice(0, 6).map(renderRow)}{results.length > 6 ? <details className="mt-6 border-t border-bioaxis-line"><summary className="min-h-11 cursor-pointer py-3 font-medium text-bioaxis-accent">Show {results.length - 6} more targets</summary>{results.slice(6).map(renderRow)}</details> : null}</> : <div className="py-10"><h2>No exact target matches these filters.</h2><p className="mt-4 max-w-xl text-bioaxis-muted">This does not establish supplier availability. Send the requirement for a sourcing review.</p><Link href={`/request-quote?${noResultRequest}`} className="action-primary mt-6">Send this requirement</Link></div>}
+        {results.length ? <>{results.slice(0, 6).map(renderRow)}{results.length > 6 ? <details className="mt-6 border-t border-bioaxis-line"><summary className="min-h-11 cursor-pointer py-3 font-medium text-bioaxis-accent">Show {results.length - 6} more targets</summary>{results.slice(6).map(renderRow)}</details> : null}</> : <div className="py-10">
+          <h2>No exact target matches these filters.</h2>
+          <p className="mt-4 max-w-xl text-bioaxis-muted">This does not establish supplier availability. Send the requirement for a sourcing review.</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href={`/request-quote?${noResultRequest}`} className="action-primary">Send this requirement</Link>
+            {reviewableCount ? <Link href={`/products?${reviewParams}`} className="action-secondary">
+              Show {reviewableCount} {reviewableCount === 1 ? "target" : "targets"} with fields to confirm
+            </Link> : null}
+          </div>
+        </div>}
       </div>
     </div>
   </section>;

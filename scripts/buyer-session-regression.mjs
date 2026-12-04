@@ -1426,6 +1426,27 @@ try {
     assert.equal(await pending.count(), 0, "No pending label for a selected target that matches exactly");
     assert.equal(submissions.length, 0);
   });
+  await scenario("51-configuration-no-match-can-show-unconfirmed-targets-without-dropping-filters", null, async (page, submissions) => {
+    const query = new URLSearchParams({ view: "configurations", q: "sterile 1000", segment: "liquid-handling", volume: "1 mL", barrier: "Filtered" });
+    const route = () => new URL(`/products?${query}`, baseUrl).href;
+    await page.goto(route(), { waitUntil: "domcontentloaded" });
+    const alternative = page.getByRole("link", { name: "Show 1 target with fields to confirm", exact: true });
+    assert.ok(await page.getByRole("link", { name: "Send this requirement", exact: true }).isVisible());
+    const expected = Object.fromEntries(query);
+    const destination = new URL(await alternative.getAttribute("href"), baseUrl);
+    assert.deepEqual(Object.fromEntries(destination.searchParams), { ...expected, includeUnconfirmed: "1" });
+    await alternative.click();
+    await page.waitForURL((url) => url.searchParams.get("includeUnconfirmed") === "1");
+    assert.deepEqual(await page.locator("[data-sourcing-target] h2").allTextContents(), ["Sterile 1000 µL Pipette Tips"]);
+    assert.equal(await page.locator("[data-sourcing-unconfirmed]").innerText(), "Selected fields to confirm: Barrier");
+    assert.equal(await alternative.count(), 0);
+
+    query.set("volume", "0.99 mL");
+    await page.goto(route(), { waitUntil: "domcontentloaded" });
+    assert.ok(await page.getByRole("heading", { name: "No exact target matches these filters." }).isVisible());
+    assert.equal(await page.getByRole("link", { name: /with fields to confirm/ }).count(), 0, "A known mismatch cannot become a provisional match");
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);
