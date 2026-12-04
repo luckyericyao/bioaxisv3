@@ -50,7 +50,22 @@ export function getSourcingConfigurations(): SourcingConfiguration[] {
 }
 
 const normalize = (value: string) => value.toLowerCase().replace(/[µμ]/g, "u").replace(/\s+/g, " ").trim();
-const normalizeVolume = (value: string) => normalize(value).replace(/^(\d+(?:\.\d+)?)\s*(nl|ul|ml|l)$/, "$1 $2");
+const volumePowers = { nl: 0, ul: 3, ml: 6, l: 9 } as const;
+
+function normalizeVolume(value: string) {
+  const text = normalize(value);
+  const match = /^(\d+(?:\.\d+)?|\.\d+)\s*(nl|ul|ml|l)$/.exec(text);
+  if (!match) return `text:${text}`;
+
+  // Compare exact decimal values in nanoliters without rounding through a float.
+  const [, amount, unit] = match;
+  const [whole, fraction = ""] = amount.split(".");
+  const digits = `${whole}${fraction}`.replace(/^0+/, "");
+  if (!digits) return "volume:0";
+  const significant = digits.replace(/0+$/, "");
+  const power = volumePowers[unit as keyof typeof volumePowers] - fraction.length + digits.length - significant.length;
+  return `volume:${significant}e${power}`;
+}
 const keys = { volume: ["nominal volume", "volume", "capacity"], barrier: ["filter barrier", "filter option"], sterility: ["sterility"], packaging: ["packaging", "rack format"] };
 
 function filterField(fields: SourcingSpecification[], name: keyof typeof keys) {

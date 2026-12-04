@@ -1175,6 +1175,13 @@ try {
     await noScriptSearch.waitForURL((url) => url.pathname === "/request-quote");
     check((await noScriptSearch.locator("#sourcing-product-input").inputValue()).includes("Requested volume: 300 µL"), "native RFQ must preserve the typed volume");
 
+    await openRoute(noScriptSearch, "/products?view=configurations&volume=0.2+mL&barrier=Filtered");
+    const equivalentVolume = noScriptSearch.locator("[data-sourcing-target]");
+    check(await equivalentVolume.getByRole("heading", { name: "Filtered 200 µL Pipette Tips", exact: true }).isVisible(), "equivalent volume units must select the same target without JavaScript");
+    await equivalentVolume.getByRole("link", { name: "Request a quote", exact: true }).press("Enter");
+    await noScriptSearch.waitForURL((url) => url.pathname === "/request-quote");
+    check((await noScriptSearch.locator("#sourcing-product-input").inputValue()).includes("Requested volume: 0.2 mL"), "unit matching must not overwrite the buyer's original RFQ wording");
+
     await openRoute(noScriptSearch, "/products?view=configurations&segment=liquid-handling&category=pipette-tips&includeUnconfirmed=1");
     await noScriptSearch.getByText("Filter sourcing targets", { exact: true }).press("Enter");
     await filterForm.locator('select[name="segment"]').selectOption("cell-culture");

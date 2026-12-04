@@ -51,6 +51,12 @@ try {
   assert.ok(selected.every((row) => row.fields.some((field) => field.status === "target" && field.value === "200 µL")));
   assert.deepEqual(filterSourcingConfigurations(real, { volume: "200ul", barrier: "Filtered" }), selected);
   assert.deepEqual(filterSourcingConfigurations(real, { volume: "200 μL", barrier: "Filtered" }), selected);
+  for (const volume of ["0.2 mL", ".2000 mL", "200000 nL", "0.0002 L"]) {
+    assert.deepEqual(filterSourcingConfigurations(real, { volume, barrier: "Filtered" }), selected, volume);
+  }
+  for (const volume of ["0.2001 mL", "0.200000000000000000001 mL", "0.1-0.2 mL", "200", "volume:2e5"]) {
+    assert.deepEqual(filterSourcingConfigurations(real, { volume, barrier: "Filtered" }), [], volume);
+  }
   assert.deepEqual(filterSourcingConfigurations(real, { volume: "300 µL" }), []);
   const racked = filterSourcingConfigurations(real, { packaging: "Racked" });
   assert.deepEqual(racked.map((row) => row.title), ["Sterile Filtered Universal Pipette Tips"]);
@@ -65,6 +71,7 @@ try {
   const brief = sourcingFilterBrief({ q: "tip reference", volume: "200 µL", sterility: "Sterile" });
   assert.match(brief, /Requested volume: 200 µL/);
   assert.match(brief, /Requested sterility: Sterile/);
+  assert.equal(sourcingFilterBrief({ volume: "0.2 mL" }), "Requested volume: 0.2 mL");
   console.log(`Sourcing configuration regression passed: ${real.length} existing specific routes, exact sterile/non-sterile matching, unknown/multi-option exclusion, opt-in confirmation without conflicting targets, normalized fields/units and RFQ filter brief; offline fixtures only.`);
 } finally {
   Module._resolveFilename = originalResolve;
