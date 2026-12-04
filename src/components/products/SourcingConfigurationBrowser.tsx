@@ -17,16 +17,32 @@ function uniqueOptions(values: readonly string[]) {
   });
 }
 
+function configurationScopes(rows: SourcingConfiguration[]) {
+  const lines = new Map(productTaxonomy.map((line) => [line.slug, {
+    slug: line.slug,
+    title: line.title,
+    categories: line.subcategories.map(({ slug, title }) => ({ slug, title }))
+  }]));
+
+  for (const row of rows) {
+    const category = { slug: row.category, title: row.categoryTitle };
+    const line = lines.get(row.segment);
+    if (!line) lines.set(row.segment, { slug: row.segment, title: row.segmentTitle, categories: [category] });
+    else if (!line.categories.some(({ slug }) => slug === category.slug)) line.categories.push(category);
+  }
+
+  return [...lines.values()];
+}
+
 export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTargetFilters }) {
   const rows = getSourcingConfigurations();
+  const scopeOptions = configurationScopes(rows);
   const sourceParams = new URLSearchParams({ view: "configurations" });
   for (const [key, value] of Object.entries(filters)) if (value) sourceParams.set(key, typeof value === "boolean" ? "1" : value);
-  const selectedLine = productTaxonomy.find((segment) => segment.slug === filters.segment);
+  const selectedLine = scopeOptions.find((line) => line.slug === filters.segment);
   if (selectedLine && filters.category) {
-    const containsCategory = selectedLine.subcategories.some((category) => category.slug === filters.category)
-      || rows.some((row) => row.segment === selectedLine.slug && row.category === filters.category);
-    const belongsToAnotherLine = productTaxonomy.some((line) => line.slug !== selectedLine.slug && line.subcategories.some((category) => category.slug === filters.category))
-      || rows.some((row) => row.segment !== selectedLine.slug && row.category === filters.category);
+    const containsCategory = selectedLine.categories.some((category) => category.slug === filters.category);
+    const belongsToAnotherLine = scopeOptions.some((line) => line.slug !== selectedLine.slug && line.categories.some((category) => category.slug === filters.category));
     if (!containsCategory && belongsToAnotherLine) {
       // Native GET submission can retain the previous line's category without JavaScript.
       sourceParams.delete("category");
@@ -36,7 +52,7 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
   const results = filterSourcingConfigurations(rows, filters);
   const brief = sourcingFilterBrief(filters);
   const valuesFor = (key: string[]) => [...new Set(rows.flatMap((row) => row.fields.filter((field) => key.includes(field.key) && field.status === "target").map((field) => field.value)))].sort();
-  const selectedCategory = (selectedLine ? selectedLine.subcategories : productTaxonomy.flatMap((segment) => segment.subcategories))
+  const selectedCategory = (selectedLine ? selectedLine.categories : scopeOptions.flatMap((line) => line.categories))
     .find((category) => category.slug === filters.category);
   const activeFilters = [
     ["Search", filters.q], ["Product line", selectedLine?.title ?? filters.segment],
@@ -71,7 +87,7 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
       <SourcingFiltersDisclosure><form key={sourceParams.toString()} action="/products" method="get" className="pb-5 pt-3" aria-label="Filter sourcing targets">
         <input type="hidden" name="view" value="configurations" />
         <label className="block text-sm font-medium">Product or reference<input type="search" name="q" defaultValue={filters.q} className="field-focus mt-2 block min-h-11 w-full border bg-white px-3" /></label>
-        <SourcingScopeFields segment={filters.segment} category={filters.category} options={productTaxonomy.map((segment) => ({ slug: segment.slug, title: segment.title, categories: segment.subcategories.map((category) => ({ slug: category.slug, title: category.title })) }))} />
+        <SourcingScopeFields segment={filters.segment} category={filters.category} options={scopeOptions} />
         <label className="mt-5 block text-sm font-medium">Volume target
           <input name="volume" list="sourcing-volume-options" defaultValue={filters.volume} placeholder="e.g. 300 µL" autoComplete="off" className="field-focus mt-2 block min-h-11 w-full border bg-white px-2" />
         </label>

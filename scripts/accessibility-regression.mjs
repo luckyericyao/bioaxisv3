@@ -1187,6 +1187,16 @@ try {
     await openRoute(noScriptSearch, "/products?view=configurations&segment=cell-culture&category=cell-culture-media-buffers");
     check(new URL(noScriptSearch.url()).searchParams.get("category") === "cell-culture-media-buffers", "valid supplemental category links must not be broadened");
     check(await noScriptSearch.getByRole("heading", { name: "DMEM High Glucose", exact: true }).isVisible(), "the supplemental category must still return its target");
+
+    const supplementalCategory = noScriptSearch.locator('select[name="category"]');
+    check(await supplementalCategory.inputValue() === "cell-culture-media-buffers", "the form must show the actual supplemental category from a direct link");
+    check((await noScriptSearch.getByRole("list", { name: "Applied filters" }).innerText()).includes("Category: Cell Culture Media & Buffers"), "the filter summary must use the catalog label, not the route slug");
+    await openRoute(noScriptSearch, "/products?view=configurations&segment=cell-culture");
+    await noScriptSearch.getByText("Filter sourcing targets", { exact: true }).press("Enter");
+    await supplementalCategory.selectOption({ label: "Cell Culture Media & Buffers" });
+    await filterForm.getByRole("button", { name: "Apply filters", exact: true }).press("Enter");
+    await noScriptSearch.waitForURL((url) => url.searchParams.get("category") === "cell-culture-media-buffers");
+    check(await noScriptSearch.locator("[data-sourcing-target] h2").allTextContents().then((titles) => titles.join() === "DMEM High Glucose"), "native supplemental selection must return only the scoped target");
   } finally {
     await noScriptSearch.close();
   }
