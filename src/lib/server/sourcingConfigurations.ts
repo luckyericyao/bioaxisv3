@@ -84,21 +84,21 @@ export function filterSourcingConfigurations(rows: SourcingConfiguration[], filt
     if (filters.category && row.category !== filters.category) return [];
     const haystack = normalize([row.title, row.segmentTitle, row.categoryTitle, row.familyTitle, ...row.fields.map((field) => `${field.label} ${field.value}`)].join(" "));
     if (filters.q && !haystack.includes(normalize(filters.q))) return [];
-    let needsConfirmation = false;
+    const unconfirmedFilters: (keyof typeof keys)[] = [];
     for (const name of Object.keys(keys) as Array<keyof typeof keys>) {
       const wanted = filters[name];
       if (!wanted) continue;
       const field = filterField(row.fields, name);
       if (!field || field.status !== "target") {
         if (!filters.includeUnconfirmed) return [];
-        needsConfirmation = true;
+        unconfirmedFilters.push(name);
       } else {
         const normalizeValue = name === "volume" ? normalizeVolume : normalize;
         if (normalizeValue(field.value) !== normalizeValue(wanted)) return [];
       }
     }
-    return [{ ...row, needsConfirmation }];
-  }).sort((a, b) => Number(a.needsConfirmation) - Number(b.needsConfirmation));
+    return [{ ...row, unconfirmedFilters }];
+  }).sort((a, b) => Number(a.unconfirmedFilters.length > 0) - Number(b.unconfirmedFilters.length > 0));
 }
 
 export function sourcingFilterBrief(filters: SourcingTargetFilters) {

@@ -1414,6 +1414,18 @@ try {
     assert.equal(await back.count(), 0);
     assert.equal(submissions.length, 0);
   });
+  await scenario("50-configuration-results-name-only-selected-fields-to-confirm", null, async (page, submissions) => {
+    const root = new URL("/products?view=configurations&segment=liquid-handling&volume=1+mL&includeUnconfirmed=1", baseUrl).href;
+    const row = page.locator("[data-sourcing-target]").filter({ has: page.getByRole("heading", { name: "Sterile 1000 µL Pipette Tips", exact: true }) });
+    const pending = row.locator("[data-sourcing-unconfirmed]");
+    await page.goto(`${root}&barrier=Filtered`, { waitUntil: "domcontentloaded" });
+    assert.equal(await pending.innerText(), "Selected fields to confirm: Barrier");
+    await page.goto(`${root}&barrier=Filtered&packaging=Racked`, { waitUntil: "domcontentloaded" });
+    assert.equal(await pending.innerText(), "Selected fields to confirm: Barrier, Packaging");
+    await page.goto(root, { waitUntil: "domcontentloaded" });
+    assert.equal(await pending.count(), 0, "No pending label for a selected target that matches exactly");
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);

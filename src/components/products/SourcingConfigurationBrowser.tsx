@@ -7,6 +7,8 @@ import { filterSourcingConfigurations, getSourcingConfigurations, sourcingFilter
 import { SourcingFiltersDisclosure } from "./SourcingFiltersDisclosure";
 import { SourcingScopeFields } from "./SourcingScopeFields";
 
+const filterLabels = { volume: "Volume", barrier: "Barrier", sterility: "Sterility", packaging: "Packaging" };
+
 function uniqueOptions(values: readonly string[]) {
   const seen = new Set<string>();
   return values.filter((value) => {
@@ -56,8 +58,8 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
     .find((category) => category.slug === filters.category);
   const activeFilters = [
     ["Search", filters.q], ["Product line", selectedLine?.title ?? filters.segment],
-    ["Category", selectedCategory?.title ?? filters.category], ["Volume", filters.volume],
-    ["Barrier", filters.barrier], ["Sterility", filters.sterility], ["Packaging", filters.packaging],
+    ["Category", selectedCategory?.title ?? filters.category], [filterLabels.volume, filters.volume],
+    [filterLabels.barrier, filters.barrier], [filterLabels.sterility, filters.sterility], [filterLabels.packaging, filters.packaging],
     ["Include", filters.includeUnconfirmed ? "Fields to confirm" : undefined]
   ].filter(([, value]) => Boolean(value));
   const noResultRequest = new URLSearchParams({ requestType: "quote", sourcePage: `/products?${sourceParams}`, productList: brief || "Help define a consumables sourcing configuration" });
@@ -70,8 +72,8 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
     if (url.pathname.startsWith("/products/")) url.searchParams.set("configurationFilters", sourceParams.toString());
     return `${url.pathname}${url.search}`;
   };
-  const renderRow = (row: SourcingConfiguration & { needsConfirmation: boolean }) => <article key={row.href} className="border-b border-bioaxis-line py-6" data-sourcing-target="true">
-    <div className="flex flex-wrap items-center gap-3 text-sm text-bioaxis-muted"><span>Sourcing target</span>{row.needsConfirmation ? <span>Selected fields need confirmation</span> : null}</div>
+  const renderRow = (row: (typeof results)[number]) => <article key={row.href} className="border-b border-bioaxis-line py-6" data-sourcing-target="true">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-bioaxis-muted"><span>Sourcing target</span>{row.unconfirmedFilters.length ? <span data-sourcing-unconfirmed="true">Selected fields to confirm: {row.unconfirmedFilters.map((field) => filterLabels[field]).join(", ")}</span> : null}</div>
     <h2 className="mt-2"><Link href={filteredHref(row.href)} className="hover:text-bioaxis-accent">{row.title}</Link></h2>
     <p className="helper-text mt-2 text-bioaxis-muted">{row.segmentTitle} / {row.categoryTitle} / {row.familyTitle}</p>
     <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">{row.fields.slice(0, 4).map((field) => <div key={field.key} className="flex gap-2"><dt className="font-medium">{field.label}:</dt><dd>{field.status === "target" ? `${field.value} · Target` : "To confirm"}</dd></div>)}</dl>
