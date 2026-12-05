@@ -1447,6 +1447,30 @@ try {
     assert.equal(await page.getByRole("link", { name: /with fields to confirm/ }).count(), 0, "A known mismatch cannot become a provisional match");
     assert.equal(submissions.length, 0);
   });
+  await scenario("52-provisional-configuration-handoff-keeps-pending-specification-context", null, async (page, submissions) => {
+    const root = new URL("/products?view=configurations&q=sterile+1000&segment=liquid-handling&volume=1+mL&includeUnconfirmed=1", baseUrl).href;
+    const row = page.locator("[data-sourcing-target]");
+    const field = page.locator("#sourcing-product-input");
+    const pending = "Selected fields to confirm: Barrier";
+    const quote = row.getByRole("link", { name: "Request a quote", exact: true });
+    await page.goto(`${root}&barrier=Filtered`, { waitUntil: "networkidle" });
+    for (const name of ["Configure request", "Request a quote", "Review equivalent"]) {
+      const href = new URL(await row.getByRole("link", { name, exact: true }).getAttribute("href"), baseUrl);
+      const brief = href.searchParams.get("productList").split("\n");
+      assert.ok(brief.includes("Requested volume: 1 mL") && brief.includes("Requested barrier: Filtered"));
+      assert.equal(brief.at(-1), pending);
+    }
+    await row.getByRole("link", { name: "Review equivalent", exact: true }).click();
+    await page.waitForURL((url) => url.pathname === "/equivalent-finder");
+    await page.getByText("Start review", { exact: true }).click();
+    assert.ok((await field.inputValue()).split("\n").includes(pending));
+    await page.getByRole("link", { name: "Request sample first", exact: true }).click();
+    await page.waitForURL((url) => url.pathname === "/request-quote");
+    assert.ok((await field.inputValue()).split("\n").includes(pending));
+    await page.goto(root, { waitUntil: "domcontentloaded" });
+    assert.doesNotMatch(new URL(await quote.getAttribute("href"), baseUrl).searchParams.get("productList"), /Selected fields to confirm/);
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);
