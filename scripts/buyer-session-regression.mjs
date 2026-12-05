@@ -1471,6 +1471,26 @@ try {
     assert.doesNotMatch(new URL(await quote.getAttribute("href"), baseUrl).searchParams.get("productList"), /Selected fields to confirm/);
     assert.equal(submissions.length, 0);
   });
+  await scenario("53-exclude-unconfirmed-targets-without-clearing-other-filters", null, async (page, submissions) => {
+    const filters = { view: "configurations", segment: "liquid-handling", volume: "0.2 mL", barrier: "Filtered" };
+    const root = new URL(`/products?${new URLSearchParams({ ...filters, includeUnconfirmed: "1" })}`, baseUrl).href;
+    await page.goto(root, { waitUntil: "networkidle" });
+    const form = page.getByRole("form", { name: "Filter sourcing targets" });
+    const remove = page.getByRole("link", { name: "Exclude targets with fields to confirm", exact: true });
+    assert.equal(await form.isVisible(), false);
+    assert.ok(await page.locator("[data-sourcing-unconfirmed]").count() > 0);
+    assert.deepEqual(Object.fromEntries(new URL(await remove.getAttribute("href"), baseUrl).searchParams), filters);
+    await remove.press("Enter");
+    await page.waitForURL((url) => !url.searchParams.has("includeUnconfirmed"));
+    assert.deepEqual(await page.locator("[data-sourcing-target] h2").allTextContents(), ["Filtered 200 µL Pipette Tips"]);
+    assert.equal(await remove.count(), 0);
+    assert.equal(await page.locator("[data-sourcing-unconfirmed]").count(), 0);
+    await page.goBack({ waitUntil: "domcontentloaded" });
+    await page.waitForURL((url) => url.searchParams.get("includeUnconfirmed") === "1");
+    await remove.waitFor({ state: "visible" });
+    assert.ok(await page.locator("[data-sourcing-unconfirmed]").count() > 0);
+    assert.equal(submissions.length, 0);
+  });
   await writeFile(path.join(output, "results.json"), JSON.stringify({ evidence, failures }, null, 2));
   assert.deepEqual(failures, [], "Buyer-session regression failures");
   console.log(`Buyer-session regression passed: ${evidence.length} local scenarios, saved-list recovery, denied storage/quota/cleanup, preserved intent, visible confirmation, URL/control/result history, overflow protection and stalled receipt recovery. Evidence: ${output}`);

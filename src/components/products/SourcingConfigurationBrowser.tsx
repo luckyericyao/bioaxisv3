@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { productTaxonomy } from "@/data/productTaxonomy";
 import { buildEquivalentFinderHref, buildRequestHref } from "@/lib/productRequestHref";
 import { filterSourcingConfigurations, getSourcingConfigurations, sourcingFilterBrief, type SourcingTargetFilters, type SourcingConfiguration } from "@/lib/server/sourcingConfigurations";
@@ -57,6 +57,8 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
     : 0;
   const reviewParams = new URLSearchParams(sourceParams);
   reviewParams.set("includeUnconfirmed", "1");
+  const exactParams = new URLSearchParams(sourceParams);
+  exactParams.delete("includeUnconfirmed");
   const brief = sourcingFilterBrief(filters);
   const valuesFor = (key: string[]) => [...new Set(rows.flatMap((row) => row.fields.filter((field) => key.includes(field.key) && field.status === "target").map((field) => field.value)))].sort();
   const selectedCategory = (selectedLine ? selectedLine.categories : scopeOptions.flatMap((line) => line.categories))
@@ -64,8 +66,7 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
   const activeFilters = [
     ["Search", filters.q], ["Product line", selectedLine?.title ?? filters.segment],
     ["Category", selectedCategory?.title ?? filters.category], [filterLabels.volume, filters.volume],
-    [filterLabels.barrier, filters.barrier], [filterLabels.sterility, filters.sterility], [filterLabels.packaging, filters.packaging],
-    ["Include", filters.includeUnconfirmed ? "Fields to confirm" : undefined]
+    [filterLabels.barrier, filters.barrier], [filterLabels.sterility, filters.sterility], [filterLabels.packaging, filters.packaging]
   ].filter(([, value]) => Boolean(value));
   const noResultRequest = new URLSearchParams({ requestType: "quote", sourcePage: `/products?${sourceParams}`, productList: brief || "Help define a consumables sourcing configuration" });
   if (filters.segment) noResultRequest.set("segment", filters.segment);
@@ -114,13 +115,18 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
         <button className="action-primary mt-5 w-full" type="submit">Apply filters</button>
       </form></SourcingFiltersDisclosure>
       <div className="min-w-0">
-        {activeFilters.length ? <div className="mb-3 border-b border-bioaxis-line pb-3">
+        {activeFilters.length || filters.includeUnconfirmed ? <div className="mb-3 border-b border-bioaxis-line pb-3">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
             <p className="text-sm font-semibold text-bioaxis-text">Applied filters</p>
             <Link href="/products?view=configurations" className="inline-flex min-h-11 items-center text-sm font-medium text-bioaxis-accent underline underline-offset-4">Clear filters</Link>
           </div>
-          <ul aria-label="Applied filters" className="flex flex-wrap gap-1.5 text-xs text-bioaxis-steel">
+          <ul aria-label="Applied filters" className="flex flex-wrap items-center gap-1.5 text-xs text-bioaxis-steel">
             {activeFilters.map(([label, value]) => <li key={label} className="max-w-full border border-bioaxis-line bg-bioaxis-panel px-2 py-1 [overflow-wrap:anywhere]"><span className="font-medium">{label}:</span>{" "}{value}</li>)}
+            {filters.includeUnconfirmed ? <li className="max-w-full">
+              <Link href={`/products?${exactParams}`} aria-label="Exclude targets with fields to confirm" title="Exclude targets with fields to confirm" className="inline-flex min-h-11 max-w-full items-center gap-1.5 border border-bioaxis-line bg-bioaxis-panel px-2 text-bioaxis-accent hover:underline">
+                <span>Include: Fields to confirm</span><X aria-hidden="true" size={14} className="shrink-0" />
+              </Link>
+            </li> : null}
           </ul>
         </div> : null}
         <p role="status" className="text-bioaxis-muted">{results.length} matching sourcing {results.length === 1 ? "target" : "targets"}; {rows.length} specific templates in this view. These are not verified supplier SKUs.</p>
