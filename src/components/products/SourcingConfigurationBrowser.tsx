@@ -52,6 +52,11 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
     }
   }
   const results = filterSourcingConfigurations(rows, filters);
+  const unconfirmedCount = results.filter((row) => row.unconfirmedFilters.length > 0).length;
+  const exactCount = results.length - unconfirmedCount;
+  const resultSummary = unconfirmedCount
+    ? `${exactCount} exact ${exactCount === 1 ? "match" : "matches"}; ${unconfirmedCount} ${unconfirmedCount === 1 ? "target" : "targets"} with fields to confirm`
+    : `${results.length} matching sourcing ${results.length === 1 ? "target" : "targets"}`;
   const reviewableCount = !results.length && !filters.includeUnconfirmed
     ? filterSourcingConfigurations(rows, { ...filters, includeUnconfirmed: true }).length
     : 0;
@@ -129,7 +134,7 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
             </li> : null}
           </ul>
         </div> : null}
-        <p role="status" className="text-bioaxis-muted">{results.length} matching sourcing {results.length === 1 ? "target" : "targets"}; {rows.length} specific templates in this view. These are not verified supplier SKUs.</p>
+        <p role="status" className="text-bioaxis-muted">{resultSummary}; {rows.length} specific templates in this view. These are not verified supplier SKUs.</p>
         {results.length ? <>{results.slice(0, 6).map(renderRow)}{results.length > 6 ? <details className="mt-6 border-t border-bioaxis-line"><summary className="min-h-11 cursor-pointer py-3 font-medium text-bioaxis-accent">Show {results.length - 6} more targets</summary>{results.slice(6).map(renderRow)}</details> : null}</> : <div className="py-10">
           <h2>No exact target matches these filters.</h2>
           <p className="mt-4 max-w-xl text-bioaxis-muted">This does not establish supplier availability. Send the requirement for a sourcing review.</p>

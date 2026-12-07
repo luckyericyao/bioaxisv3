@@ -1439,6 +1439,7 @@ try {
     await page.waitForURL((url) => url.searchParams.get("includeUnconfirmed") === "1");
     assert.deepEqual(await page.locator("[data-sourcing-target] h2").allTextContents(), ["Sterile 1000 µL Pipette Tips"]);
     assert.equal(await page.locator("[data-sourcing-unconfirmed]").innerText(), "Selected fields to confirm: Barrier");
+    assert.match(await page.getByRole("status").filter({ hasText: "specific templates" }).innerText(), /^0 exact matches; 1 target with fields to confirm;/);
     assert.equal(await alternative.count(), 0);
 
     query.set("volume", "0.99 mL");
@@ -1477,12 +1478,15 @@ try {
     await page.goto(root, { waitUntil: "networkidle" });
     const form = page.getByRole("form", { name: "Filter sourcing targets" });
     const remove = page.getByRole("link", { name: "Exclude targets with fields to confirm", exact: true });
+    const resultStatus = page.getByRole("status").filter({ hasText: "specific templates" });
     assert.equal(await form.isVisible(), false);
     assert.ok(await page.locator("[data-sourcing-unconfirmed]").count() > 0);
+    assert.match(await resultStatus.innerText(), /^1 exact match; 4 targets with fields to confirm;/);
     assert.deepEqual(Object.fromEntries(new URL(await remove.getAttribute("href"), baseUrl).searchParams), filters);
     await remove.press("Enter");
     await page.waitForURL((url) => !url.searchParams.has("includeUnconfirmed"));
     assert.deepEqual(await page.locator("[data-sourcing-target] h2").allTextContents(), ["Filtered 200 µL Pipette Tips"]);
+    assert.match(await resultStatus.innerText(), /^1 matching sourcing target;/);
     assert.equal(await remove.count(), 0);
     assert.equal(await page.locator("[data-sourcing-unconfirmed]").count(), 0);
     await page.goBack({ waitUntil: "domcontentloaded" });
