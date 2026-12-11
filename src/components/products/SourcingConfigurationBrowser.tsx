@@ -8,6 +8,7 @@ import { SourcingFiltersDisclosure } from "./SourcingFiltersDisclosure";
 import { SourcingScopeFields } from "./SourcingScopeFields";
 
 const filterLabels = { volume: "Volume", barrier: "Barrier", sterility: "Sterility", packaging: "Packaging" };
+const removeFilterClass = "inline-flex min-h-11 max-w-full items-center gap-1.5 border border-bioaxis-line bg-bioaxis-panel px-2 text-bioaxis-accent hover:underline";
 
 function uniqueOptions(values: readonly string[]) {
   const seen = new Set<string>();
@@ -68,11 +69,12 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
   const valuesFor = (key: string[]) => [...new Set(rows.flatMap((row) => row.fields.filter((field) => key.includes(field.key) && field.status === "target").map((field) => field.value)))].sort();
   const selectedCategory = (selectedLine ? selectedLine.categories : scopeOptions.flatMap((line) => line.categories))
     .find((category) => category.slug === filters.category);
-  const activeFilters = [
-    ["Search", filters.q], ["Product line", selectedLine?.title ?? filters.segment],
-    ["Category", selectedCategory?.title ?? filters.category], [filterLabels.volume, filters.volume],
-    [filterLabels.barrier, filters.barrier], [filterLabels.sterility, filters.sterility], [filterLabels.packaging, filters.packaging]
-  ].filter(([, value]) => Boolean(value));
+  const activeFilters = ([
+    ["q", "Search", filters.q], ["segment", "Product line", selectedLine?.title ?? filters.segment],
+    ["category", "Category", selectedCategory?.title ?? filters.category], ["volume", filterLabels.volume, filters.volume],
+    ["barrier", filterLabels.barrier, filters.barrier], ["sterility", filterLabels.sterility, filters.sterility],
+    ["packaging", filterLabels.packaging, filters.packaging]
+  ] as const).filter(([, , value]) => Boolean(value));
   const noResultRequest = new URLSearchParams({ requestType: "quote", sourcePage: `/products?${sourceParams}`, productList: brief || "Help define a consumables sourcing configuration" });
   if (filters.segment) noResultRequest.set("segment", filters.segment);
   if (filters.category) noResultRequest.set("category", filters.category);
@@ -126,9 +128,18 @@ export function SourcingConfigurationBrowser({ filters }: { filters: SourcingTar
             <Link href="/products?view=configurations" className="inline-flex min-h-11 items-center text-sm font-medium text-bioaxis-accent underline underline-offset-4">Clear filters</Link>
           </div>
           <ul aria-label="Applied filters" className="flex flex-wrap items-center gap-1.5 text-xs text-bioaxis-steel">
-            {activeFilters.map(([label, value]) => <li key={label} className="max-w-full border border-bioaxis-line bg-bioaxis-panel px-2 py-1 [overflow-wrap:anywhere]"><span className="font-medium">{label}:</span>{" "}{value}</li>)}
+            {activeFilters.map(([key, label, value]) => {
+              const remaining = new URLSearchParams(sourceParams);
+              remaining.delete(key);
+              const removeLabel = `Remove ${label}: ${value}`;
+              return <li key={key} className="max-w-full">
+                <Link href={`/products?${remaining}`} aria-label={removeLabel} title={removeLabel} className={removeFilterClass}>
+                  <span className="[overflow-wrap:anywhere]"><span className="font-medium">{label}:</span>{" "}{value}</span><X aria-hidden="true" size={14} className="shrink-0" />
+                </Link>
+              </li>;
+            })}
             {filters.includeUnconfirmed ? <li className="max-w-full">
-              <Link href={`/products?${exactParams}`} aria-label="Exclude targets with fields to confirm" title="Exclude targets with fields to confirm" className="inline-flex min-h-11 max-w-full items-center gap-1.5 border border-bioaxis-line bg-bioaxis-panel px-2 text-bioaxis-accent hover:underline">
+              <Link href={`/products?${exactParams}`} aria-label="Exclude targets with fields to confirm" title="Exclude targets with fields to confirm" className={removeFilterClass}>
                 <span>Include: Fields to confirm</span><X aria-hidden="true" size={14} className="shrink-0" />
               </Link>
             </li> : null}

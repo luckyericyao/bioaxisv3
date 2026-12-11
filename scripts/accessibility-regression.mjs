@@ -1182,6 +1182,22 @@ try {
     await noScriptSearch.waitForURL((url) => url.pathname === "/request-quote");
     check((await noScriptSearch.locator("#sourcing-product-input").inputValue()).includes("Requested volume: 0.2 mL"), "unit matching must not overwrite the buyer's original RFQ wording");
 
+    const keptFilters = new URLSearchParams({ view: "configurations", q: "sterile 1000", segment: "liquid-handling", sterility: "Sterile" });
+    const urlBeforeRemoval = `/products?${keptFilters}&volume=0.99+mL`;
+    await openRoute(noScriptSearch, urlBeforeRemoval);
+    const noMatch = noScriptSearch.getByRole("heading", { name: "No exact target matches these filters.", exact: true });
+    const removeVolume = noScriptSearch.getByRole("list", { name: "Applied filters" }).getByRole("link", { name: "Remove Volume: 0.99 mL", exact: true });
+    check(await noMatch.isVisible(), "the conflicting volume must start with no matches");
+    const removeBounds = await removeVolume.boundingBox();
+    check(Boolean(removeBounds && removeBounds.height >= 44), "the remove filter link must have a 44px touch target");
+    await removeVolume.press("Enter");
+    await noScriptSearch.waitForURL((url) => url.pathname === "/products" && !url.searchParams.has("volume"));
+    check([...keptFilters].every(([key, value]) => new URL(noScriptSearch.url()).searchParams.get(key) === value), "keyboard removal must retain search, product line and sterility");
+    check(await noScriptSearch.locator("[data-sourcing-target] h2").allTextContents().then((titles) => titles.join() === "Sterile 1000 µL Pipette Tips"), "removing just the volume must recover the correct target");
+    await noScriptSearch.goBack({ waitUntil: "domcontentloaded" });
+    await removeVolume.waitFor({ state: "visible" });
+    check(await noMatch.isVisible(), "browser Back must restore the removed filter and original results");
+
     await openRoute(noScriptSearch, "/products?view=configurations&segment=liquid-handling&category=pipette-tips&includeUnconfirmed=1");
     await noScriptSearch.getByText("Filter sourcing targets", { exact: true }).press("Enter");
     await filterForm.locator('select[name="segment"]').selectOption("cell-culture");
